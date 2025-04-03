@@ -1,2 +1,5 @@
 
 .idea/
+experiments/eval_logs
+experiments/logs
+*.pyc
