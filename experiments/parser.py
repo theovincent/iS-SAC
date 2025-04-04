@@ -59,5 +59,5 @@ def parse(argvs: List[str]) -> Dict[str, Union[str, int, float]]:
     )
     args, remaining_argvs = parser.parse_known_args(argvs)
     args = vars(args)
-    args["group_name"] = ""
+    args["group_name"] = args["experiment_name"]
     return args

@@ -16,7 +16,7 @@ from stable_baselines3.common.type_aliases import GymEnv, MaybeCallback, Schedul
 
 from sbx.common.off_policy_algorithm import OffPolicyAlgorithmJax
 from sbx.common.type_aliases import ReplayBufferSamplesNp, RLTrainState
-from sbx.sac.policies import SACPolicy
+from sbx.sac.policies import SBXSACPolicy
 
 
 class EntropyCoef(nn.Module):
@@ -39,14 +39,14 @@ class ConstantEntropyCoef(nn.Module):
         return self.ent_coef_init
 
 
-class SAC(OffPolicyAlgorithmJax):
-    policy_aliases: ClassVar[Dict[str, Type[SACPolicy]]] = {  # type: ignore[assignment]
-        "MlpPolicy": SACPolicy,
+class SBXSAC(OffPolicyAlgorithmJax):
+    policy_aliases: ClassVar[Dict[str, Type[SBXSACPolicy]]] = {  # type: ignore[assignment]
+        "MlpPolicy": SBXSACPolicy,
         # Minimal dict support using flatten()
-        "MultiInputPolicy": SACPolicy,
+        "MultiInputPolicy": SBXSACPolicy,
     }
 
-    policy: SACPolicy
+    policy: SBXSACPolicy
     action_space: spaces.Box  # type: ignore[assignment]
 
     def __init__(
@@ -318,7 +318,7 @@ class SAC(OffPolicyAlgorithmJax):
     def update_temperature(target_entropy: ArrayLike, ent_coef_state: TrainState, entropy: float):
         def temperature_loss(temp_params: flax.core.FrozenDict) -> jax.Array:
             ent_coef_value = ent_coef_state.apply_fn({"params": temp_params})
-            ent_coef_loss = ent_coef_value * (entropy - target_entropy).mean()  # type: ignore[union-attr]
+            ent_coef_loss = jnp.log(ent_coef_value) * (entropy - target_entropy).mean()  # type: ignore[union-attr]
             return ent_coef_loss
 
         ent_coef_loss, grads = jax.value_and_grad(temperature_loss)(ent_coef_state.params)

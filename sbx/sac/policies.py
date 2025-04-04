@@ -89,7 +89,7 @@ class Actor(nn.Module):
         return dist
 
 
-class SACPolicy(BaseJaxPolicy):
+class SBXSACPolicy(BaseJaxPolicy):
     action_space: spaces.Box  # type: ignore[assignment]
 
     def __init__(

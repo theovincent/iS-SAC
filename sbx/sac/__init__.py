@@ -1,3 +1,3 @@
-from sbx.sac.sac import SAC
+from sbx.sac.sbxsac import SBXSAC
 
-__all__ = ["SAC"]
+__all__ = ["SBXSAC"]

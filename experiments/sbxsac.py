@@ -7,7 +7,7 @@ import wandb
 from wandb.integration.sb3 import WandbCallback
 
 from experiments.parser import parse
-from sbx.sac.sac import SAC
+from sbx.sac.sbxsac import SBXSAC
 from sbx.common.callbacks import EvalCallback
 
 
@@ -26,7 +26,7 @@ def run(argvs=sys.argv[1:]):
         mode="online" if not args["disable_wandb"] else "disabled",
         settings=wandb.Settings(_disable_stats=True),
     ) as wandb_run:
-        model = SAC(
+        model = SBXSAC(
             ("MlpPolicy"),
             gym.make(args["env"]),
             learning_rate=0.001,
