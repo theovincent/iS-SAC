@@ -2,7 +2,7 @@ import jax
 import jax.numpy as jnp
 from functools import partial
 
-from slimdqn.sample_collection.replay_buffer import ReplayBuffer, TransitionElement
+from slimsac.sample_collection.replay_buffer import ReplayBuffer, TransitionElement
 
 
 @partial(jax.jit, static_argnames=("best_action_fn", "n_actions", "epsilon_fn"))

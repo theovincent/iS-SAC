@@ -5,8 +5,8 @@ import jax.numpy as jnp
 import optax
 from flax.core import FrozenDict
 
-from slimdqn.networks.architectures.dqn import DQNNet
-from slimdqn.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
+from slimsac.networks.architectures.sac import DQNNet
+from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
 class DQN:

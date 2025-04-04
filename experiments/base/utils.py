@@ -9,23 +9,20 @@ import wandb
 from experiments.base import parser_argument
 
 
-def prepare_logs(env_name: str, algo_name: str, argvs: List[str]):
+def prepare_logs(algo_name: str, argvs: List[str]):
+    parser = argparse.ArgumentParser(f"Train {algo_name}.")
+    shared_params = parser_argument.__dict__["add_base_arguments"](parser)
+    agent_params = parser_argument.__dict__[f"add_{algo_name}_arguments"](parser)
+    p = vars(parser.parse_args(argvs))
+    env_name = p["env_name"]
     print(
         f"---- Train {algo_name} on {env_name} {time.strftime('%d-%m-%Y %H:%M:%S')} ----",
         flush=True,
     )
-
-    parser = argparse.ArgumentParser(f"Train {algo_name} on {env_name}.")
-    shared_params = parser_argument.__dict__["add_base_arguments"](parser)
-    agent_params = parser_argument.__dict__[f"add_{algo_name}_arguments"](parser)
-    p = vars(parser.parse_args(argvs))
-    p["env_name"] = env_name
-    if env_name == "atari":
-        p["game_name"] = p["experiment_name"].split("_")[-1]
     p["algo_name"] = algo_name
     p["save_path"] = os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
-        f"../{env_name}/exp_output/{p['experiment_name']}/{p['algo_name']}",
+        f"../logs/{env_name}/exp_output/{p['experiment_name']}/{p['algo_name']}",
     )
 
     check_experiment(p)

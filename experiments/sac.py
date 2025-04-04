@@ -3,21 +3,21 @@ import sys
 
 import jax
 
-from experiments.base.dqn import train
+from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
-from slimdqn.environments.lunar_lander import LunarLander
-from slimdqn.networks.dqn import DQN
-from slimdqn.sample_collection.replay_buffer import ReplayBuffer
-from slimdqn.sample_collection.samplers import UniformSamplingDistribution
+from slimsac.env_wrapper import DQNEnvWrapper
+from slimsac.networks.sac import DQN
+from slimsac.sample_collection.replay_buffer import ReplayBuffer
+from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
 
 def run(argvs=sys.argv[1:]):
-    env_name, algo_name = os.path.abspath(__file__).split("/")[-2], os.path.abspath(__file__).split("/")[-1][:-3]
-    p = prepare_logs(env_name, algo_name, argvs)
+    algo_name = os.path.abspath(__file__).split("/")[-1][:-3]
+    p = prepare_logs(algo_name, argvs)
 
     q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
 
-    env = LunarLander()
+    env = DQNEnvWrapper(p["env_name"])
     rb = ReplayBuffer(
         sampling_distribution=UniformSamplingDistribution(p["seed"]),
         batch_size=p["batch_size"],

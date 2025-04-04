@@ -34,6 +34,13 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         required=True,
     )
     parser.add_argument(
+        "-env",
+        "--env_name",
+        help="Environment name.",
+        type=str,
+        required=True,
+    )
+    parser.add_argument(
         "-s",
         "--seed",
         help="Seed of the experiment.",
@@ -208,6 +215,10 @@ def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
         type=float,
         default=3,
     )
+
+@output_added_arguments
+def add_sac_arguments(parser: argparse.ArgumentParser):
+    add_target_update_frequency(parser)
 
 
 @output_added_arguments
