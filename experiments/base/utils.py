@@ -30,6 +30,7 @@ def prepare_logs(algo_name: str, argvs: List[str]):
 
     p["wandb"] = wandb.init(
         project="G.I.SAC",
+        entity="sairol",
         config=p,
         name=str(p["seed"]),
         group=f"{p['algo_name']}_{p['experiment_name']}",
