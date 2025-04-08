@@ -2,23 +2,23 @@ import jax
 import jax.numpy as jnp
 from functools import partial
 
+import numpy as np
+
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, TransitionElement
 
 
-@partial(jax.jit, static_argnames=("best_action_fn", "n_actions", "epsilon_fn"))
-def select_action(best_action_fn, params, state, key, n_actions, epsilon_fn, n_training_steps):
-    uniform_key, action_key, kwargs_key = jax.random.split(key, 3)
-    return jnp.where(
-        jax.random.uniform(uniform_key) <= epsilon_fn(n_training_steps),  # if uniform < epsilon,
-        jax.random.randint(action_key, (), 0, n_actions),  # take random action
-        best_action_fn(params, state, key=kwargs_key),  # otherwise, take a greedy action
-    )
+@partial(jax.jit, static_argnames="actor_apply")
+def select_action(actor_apply, actor_params, state, key=None):
+    action, _ = actor_apply(actor_params, state, noise_key=key)
+    return action
 
 
-def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, epsilon_schedule, n_training_steps: int):
-    action = select_action(
-        agent.best_action, agent.params, env.state, key, env.n_actions, epsilon_schedule, n_training_steps
-    ).item()
+def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps: int):
+    if n_training_steps < p["learning_starts"] and False:
+        action = agent.action_space.sample()
+    else:
+        state = env.state[..., None]
+        action = np.array(select_action(agent.actor.apply, agent.actor_params, state, key))
 
     obs = env.observation
     reward, absorbing = env.step(action)

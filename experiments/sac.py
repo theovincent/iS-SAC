@@ -5,8 +5,8 @@ import jax
 
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
-from slimsac.env_wrapper import DQNEnvWrapper
-from slimsac.networks.sac import DQN
+from slimsac.env_wrapper import SACEnvWrapper
+from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
@@ -17,7 +17,7 @@ def run(argvs=sys.argv[1:]):
 
     q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
 
-    env = DQNEnvWrapper(p["env_name"])
+    env = SACEnvWrapper(p["env_name"])
     rb = ReplayBuffer(
         sampling_distribution=UniformSamplingDistribution(p["seed"]),
         batch_size=p["batch_size"],
@@ -27,17 +27,17 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=True,
     )
-    agent = DQN(
+    agent = SAC(
         q_key,
-        env.observation_shape[0],
-        env.n_actions,
-        features=p["features"],
-        architecture_type=p["architecture_type"],
+        env.observation_space,
+        env.action_space,
         learning_rate=p["learning_rate"],
         gamma=p["gamma"],
         update_horizon=p["update_horizon"],
         update_to_data=p["update_to_data"],
-        target_update_frequency=p["target_update_frequency"],
+        tau=p["tau"],
+        net_arch_pi=p["net_arch_pi"],
+        net_arch_qf=p["net_arch_qf"],
     )
     train(train_key, p, agent, env, rb)
 

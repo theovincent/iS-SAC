@@ -4,7 +4,7 @@ import optax
 from tqdm import tqdm
 
 from experiments.base.utils import save_data
-from slimsac.networks.sac import DQN
+from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.utils import collect_single_sample
 
@@ -12,12 +12,10 @@ from slimsac.sample_collection.utils import collect_single_sample
 def train(
     key: jax.random.PRNGKey,
     p: dict,
-    agent: DQN,
+    agent: SAC,
     env,
     rb: ReplayBuffer,
 ):
-    epsilon_schedule = optax.linear_schedule(1.0, p["epsilon_end"], p["epsilon_duration"])
-
     n_training_steps = 0
     env.reset()
     episode_returns_per_epoch = [[0]]
@@ -28,9 +26,9 @@ def train(
         has_reset = False
 
         while n_training_steps_epoch < p["n_training_steps_per_epoch"] or not has_reset:
-            key, exploration_key = jax.random.split(key)
+            key, update_key, exploration_key = jax.random.split(key, 3)
             reward, has_reset = collect_single_sample(
-                exploration_key, env, agent, rb, p, epsilon_schedule, n_training_steps
+                exploration_key, env, agent, rb, p, n_training_steps
             )
 
             n_training_steps_epoch += 1
@@ -42,12 +40,8 @@ def train(
                 episode_returns_per_epoch[idx_epoch].append(0)
                 episode_lengths_per_epoch[idx_epoch].append(0)
 
-            if n_training_steps > p["n_initial_samples"]:
-                agent.update_online_params(n_training_steps, rb)
-                target_updated, logs = agent.update_target_params(n_training_steps)
-
-                if target_updated:
-                    p["wandb"].log({"n_training_steps": n_training_steps, **logs})
+            if n_training_steps > p["learning_starts"]:
+                agent.update_online_params(n_training_steps, rb, update_key)
 
         avg_return = np.mean(episode_returns_per_epoch[idx_epoch])
         avg_length_episode = np.mean(episode_lengths_per_epoch[idx_epoch])

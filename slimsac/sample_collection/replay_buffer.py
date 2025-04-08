@@ -17,7 +17,7 @@ from slimsac.sample_collection import ReplayItemID
 
 class TransitionElement(typing.NamedTuple):
     observation: Optional[npt.NDArray[Any]]
-    action: int
+    action: Optional[npt.NDArray[Any]]
     reward: float
     is_terminal: bool
     episode_end: bool = False
@@ -27,7 +27,7 @@ class ReplayElement(struct.PyTreeNode):
     """A single replay transition element supporting compression."""
 
     state: npt.NDArray[np.float64]
-    action: int
+    action: npt.NDArray[np.float64]
     reward: float
     next_state: npt.NDArray[np.float64]
     is_terminal: bool

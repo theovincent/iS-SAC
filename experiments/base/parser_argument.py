@@ -55,26 +55,25 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         action="store_true",
     )
     parser.add_argument(
-        "-f",
-        "--features",
-        nargs="*",
-        help="List of features for the Q-networks.",
-        type=int,
-        default=[100, 100],
-    )
-    parser.add_argument(
         "-rbc",
         "--replay_buffer_capacity",
         help="Replay Buffer capacity.",
         type=int,
-        default=10_000,
+        default=1_000_000,
     )
     parser.add_argument(
         "-bs",
         "--batch_size",
         help="Batch size for training.",
         type=int,
-        default=32,
+        default=256,
+    )
+    parser.add_argument(
+        "-ls",
+        "--learning_starts",
+        help="How many samples to collect before training starts.",
+        type=int,
+        default=5000,
     )
     parser.add_argument(
         "-n",
@@ -95,7 +94,14 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         "--learning_rate",
         help="Learning rate.",
         type=float,
-        default=3e-4,
+        default=1e-3,
+    )
+    parser.add_argument(
+        "-tau",
+        "--tau",
+        help="Tau in target update.",
+        type=float,
+        default=5e-3,
     )
     parser.add_argument(
         "-horizon",
@@ -105,19 +111,11 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=1_000,
     )
     parser.add_argument(
-        "-at",
-        "--architecture_type",
-        help="Type of architecture.",
-        type=str,
-        default="fc",
-        choices=["cnn", "impala", "fc"],
-    )
-    parser.add_argument(
         "-ne",
         "--n_epochs",
         help="Number of epochs to perform.",
         type=int,
-        default=50,
+        default=100,
     )
     parser.add_argument(
         "-ntspe",
@@ -134,35 +132,20 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=1,
     )
     parser.add_argument(
-        "-nis",
-        "--n_initial_samples",
-        help="Number of initial samples before the training starts.",
+        "-naq",
+        "--net_arch_qf",
         type=int,
-        default=1_000,
+        nargs="*",
+        help="architecture of the critics.",
+        default=[256, 256],
     )
     parser.add_argument(
-        "-ee",
-        "--epsilon_end",
-        help="Ending value for the linear decaying epsilon used for exploration.",
-        type=float,
-        default=0.01,
-    )
-    parser.add_argument(
-        "-ed",
-        "--epsilon_duration",
-        help="Duration of epsilon's linear decay used for exploration.",
-        type=float,
-        default=1_000,
-    )
-
-
-def add_target_update_frequency(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-tuf",
-        "--target_update_frequency",
-        help="Number of training steps before updating the target Q-network. (T)",
+        "-nap",
+        "--net_arch_pi",
         type=int,
-        default=200,
+        nargs="*",
+        help="architecture of the actor.",
+        default=[256, 256],
     )
 
 
@@ -170,19 +153,19 @@ def add_n_networks(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-nn",
         "--n_networks",
-        help="Number of online networks to trainin in parallel. (K)",
+        help="Number of online networks to train in in parallel. (K)",
         type=int,
         default=3,
     )
 
 
-def add_target_sync_frequency(parser: argparse.ArgumentParser):
+def add_target_sync_tau(parser: argparse.ArgumentParser):
     parser.add_argument(
-        "-tsf",
-        "--target_sync_frequency",
-        help="Number of training steps before updating each target Q-network to its corresponding online Q-network. (D)",
-        type=int,
-        default=10,
+        "-tst",
+        "--target_sync_tau",
+        help="Sync tau for each target Q-network to its corresponding online Q-network. (D)",
+        type=float,
+        default=0.005,
     )
 
 
@@ -218,43 +201,44 @@ def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
 
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
-    add_target_update_frequency(parser)
+    pass
 
 
 @output_added_arguments
-def add_dqn_arguments(parser: argparse.ArgumentParser):
-    add_target_update_frequency(parser)
-
-
-@output_added_arguments
-def add_idqn_arguments(parser: argparse.ArgumentParser):
+def add_isac_arguments(parser: argparse.ArgumentParser):
     add_n_networks(parser)
-    add_target_update_frequency(parser)
-    add_target_sync_frequency(parser)
+    add_target_sync_tau(parser)
 
 
 @output_added_arguments
-def add_agidqn_arguments(parser: argparse.ArgumentParser):
+def add_agisac_arguments(parser: argparse.ArgumentParser):
     add_n_networks(parser)
-    add_target_update_frequency(parser)
 
 
 @output_added_arguments
-def add_hldqn_arguments(parser: argparse.ArgumentParser):
-    add_target_update_frequency(parser)
+def add_gisac_arguments(parser: argparse.ArgumentParser):
+    add_n_networks(parser)
+
+
+@output_added_arguments
+def add_hlsac_arguments(parser: argparse.ArgumentParser):
     add_histogram_loss_parameters(parser)
 
 
 @output_added_arguments
-def add_ihldqn_arguments(parser: argparse.ArgumentParser):
+def add_ihlsac_arguments(parser: argparse.ArgumentParser):
     add_n_networks(parser)
-    add_target_update_frequency(parser)
-    add_target_sync_frequency(parser)
+    add_target_sync_tau(parser)
     add_histogram_loss_parameters(parser)
 
 
 @output_added_arguments
-def add_agihldqn_arguments(parser: argparse.ArgumentParser):
+def add_agihlsac_arguments(parser: argparse.ArgumentParser):
     add_n_networks(parser)
-    add_target_update_frequency(parser)
+    add_histogram_loss_parameters(parser)
+
+
+@output_added_arguments
+def add_gihlsac_arguments(parser: argparse.ArgumentParser):
+    add_n_networks(parser)
     add_histogram_loss_parameters(parser)

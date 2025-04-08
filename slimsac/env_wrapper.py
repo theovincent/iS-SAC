@@ -2,11 +2,11 @@ import gymnasium as gym
 import numpy as np
 
 
-class DQNEnvWrapper:
+class SACEnvWrapper:
     def __init__(self, name, render_mode=None):
         self.env = gym.make(name, render_mode=render_mode)
-        self.observation_shape = self.env.observation_space.shape
-        self.n_actions = self.env.action_space.n
+        self.observation_space = self.env.observation_space
+        self.action_space = self.env.action_space
 
     # Called when stored in the replay buffer
     @property

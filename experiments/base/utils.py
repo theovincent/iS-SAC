@@ -29,7 +29,7 @@ def prepare_logs(algo_name: str, argvs: List[str]):
     store_params(p, shared_params, agent_params)
 
     p["wandb"] = wandb.init(
-        project="G.I.DQN",
+        project="G.I.SAC",
         config=p,
         name=str(p["seed"]),
         group=f"{p['algo_name']}_{p['experiment_name']}",
