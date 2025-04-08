@@ -4,6 +4,8 @@ import os
 import pickle
 import time
 from typing import List
+
+import numpy as np
 import wandb
 
 from experiments.base import parser_argument
@@ -131,3 +133,28 @@ def save_data(p: dict, episode_returns: list, episode_lengths: list, model):
         indent=4,
     )
     pickle.dump(model, open(model_path, "wb"))
+
+
+class MetricTracker:
+    def __init__(self, keys):
+        self.metrics = {key: [[0]] for key in keys}
+
+    def append_new_episode(self):
+        for key in self.metrics:
+            self.metrics[key][-1].append(0)
+
+    def append_new_epoch(self):
+        for key in self.metrics:
+            self.metrics[key].append([0])
+
+    def add_to_last(self, key, value):
+        self.metrics[key][-1][-1] += value
+
+    def mean_last_epoch(self, key):
+        return np.mean(self.metrics[key][-1])
+
+    def n_episodes_last_epoch(self):
+        return len(next(iter(self.metrics.values()))[-1])
+
+    def get(self, key):
+        return self.metrics[key]
