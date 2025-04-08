@@ -61,64 +61,75 @@ class SAC:
         if step % self.update_to_data != 0:
             return
 
-        critic_key, actor_key = jax.random.split(update_key, 2)
         batch_samples = replay_buffer.sample()
-        batch_size = batch_samples.action.shape[0]
-        critic_keys = jax.random.split(critic_key, batch_size)
-        actor_keys = jax.random.split(actor_key, batch_size)
+        keys = jax.random.split(update_key, batch_samples.action.shape[0])
 
-        # Critic update
-        self.critic_params, self.critic_optimizer_state, critic_loss = self.update_critic(
+        (
             self.critic_params,
             self.actor_params,
             self.ent_coef_params,
             self.target_params,
             self.critic_optimizer_state,
-            batch_samples,
-            critic_keys
-        )
-
-        # Actor update
-        self.actor_params, self.actor_optimizer_state, actor_loss, entropy = self.update_actor(
+            self.actor_optimizer_state,
+            self.ent_coef_optimizer_state,
+            losses
+        ) = self.learn_on_batch(
             self.critic_params,
             self.actor_params,
             self.ent_coef_params,
+            self.target_params,
+            self.critic_optimizer_state,
             self.actor_optimizer_state,
-            batch_samples,
-            actor_keys
-        )
-
-        # Entropy coefficient update
-        self.ent_coef_params, self.ent_coef_optimizer_state, ent_coef_loss = self.update_ent_coef(
-            self.ent_coef_params,
             self.ent_coef_optimizer_state,
-            entropy,
-            self.target_entropy
+            batch_samples,
+            keys
         )
 
-        # Target update
-        self.target_params = optax.incremental_update(self.critic_params, self.target_params, self.tau)
+        critic_loss, actor_loss, ent_coef_loss = losses
         self.cumulated_loss += critic_loss
 
     @partial(jax.jit, static_argnames="self")
-    def update_critic(self, critic_params, actor_params, ent_coef_params, target_params, opt_state, samples, keys):
-        def loss_fn(params):
-            return self.critic_loss_on_batch(params, actor_params, ent_coef_params, target_params, samples, keys)
-        return self._update(loss_fn, critic_params, opt_state)
+    def learn_on_batch(
+            self,
+            critic_params,
+            actor_params,
+            ent_coef_params,
+            target_params,
+            critic_opt_state,
+            actor_opt_state,
+            ent_coef_opt_state,
+            batch_samples,
+            keys
+    ):
+        # Update Critic
+        def critic_loss_fn(params):
+            return self.critic_loss_on_batch(params, actor_params, ent_coef_params, target_params, batch_samples, keys)
+        new_critic_params, new_critic_opt_state, critic_loss = self._update(critic_loss_fn, critic_params, critic_opt_state)
 
-    @partial(jax.jit, static_argnames="self")
-    def update_actor(self, critic_params, actor_params, ent_coef_params, opt_state, samples, keys):
-        def loss_fn(params):
-            return self.actor_loss_on_batch(params, critic_params, ent_coef_params, samples, keys)
-        return self._update(loss_fn, actor_params, opt_state, return_aux=True)
+        # Update Actor
+        def actor_loss_fn(params):
+            return self.actor_loss_on_batch(params, new_critic_params, ent_coef_params, batch_samples, keys)
+        new_actor_params, new_actor_opt_state, actor_loss, mean_entropy = self._update(actor_loss_fn, actor_params, actor_opt_state, return_aux=True)
 
-    @partial(jax.jit, static_argnames="self")
-    def update_ent_coef(self, ent_coef_params, opt_state, entropy, target_entropy):
-        def loss_fn(params):
+        # Update Entropy Coefficient
+        def ent_loss_fn(params):
             ent_coef_value = self.ent_coef.apply(params)
-            loss = jnp.log(ent_coef_value) * (entropy - target_entropy)
-            return loss
-        return self._update(loss_fn, ent_coef_params, opt_state)
+            return jnp.log(ent_coef_value) * (mean_entropy - self.target_entropy)
+        new_ent_coef_params, new_ent_coef_opt_state, ent_coef_loss = self._update(ent_loss_fn, ent_coef_params, ent_coef_opt_state)
+
+        # Update Target
+        new_target_params = optax.incremental_update(new_critic_params, target_params, self.tau)
+
+        return (
+            new_critic_params,
+            new_actor_params,
+            new_ent_coef_params,
+            new_target_params,
+            new_critic_opt_state,
+            new_actor_opt_state,
+            new_ent_coef_opt_state,
+            (critic_loss, actor_loss, ent_coef_loss)
+        )
 
     def _update(self, loss_fn, params, opt_state, return_aux=False):
         if return_aux:

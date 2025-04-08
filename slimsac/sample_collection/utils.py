@@ -1,5 +1,4 @@
 import jax
-import jax.numpy as jnp
 from functools import partial
 
 import numpy as np
