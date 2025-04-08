@@ -40,6 +40,7 @@ def prepare_logs(algo_name: str, argvs: List[str]):
     return p
 
 
+# TODO: paths currently wrong (adjusted to launch), does not work on remote
 def check_experiment(p: dict):
     # check if the experiment has been run already
     returns_path = os.path.join(p["save_path"], "episode_returns_and_lengths", str(p["seed"]) + ".npy")

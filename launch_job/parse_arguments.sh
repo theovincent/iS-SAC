@@ -68,7 +68,6 @@ function parse_arguments() {
 
     [ -d experiments/logs/$EXPERIMENT_NAME/$ENV_NAME/$ALGO_NAME ] || mkdir -p experiments/logs/$EXPERIMENT_NAME/$ENV_NAME/$ALGO_NAME
 
-    ARGS="$ARGS --algo_name $ALGO_NAME"
     ARGS="$ARGS --experiment_name $EXPERIMENT_NAME"
     ARGS="$ARGS --env_name $ENV_NAME"
 }
