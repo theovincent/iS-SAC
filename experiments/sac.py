@@ -25,7 +25,7 @@ def run(argvs=sys.argv[1:]):
         stack_size=1,
         update_horizon=p["update_horizon"],
         gamma=p["gamma"],
-        compress=True,
+        compress=False,
     )
     agent = SAC(
         q_key,
