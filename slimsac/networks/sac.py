@@ -55,7 +55,6 @@ class SAC:
         self.update_horizon = update_horizon
         self.update_to_data = update_to_data
         self.tau = tau
-        self.cumulated_loss = 0
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
@@ -85,8 +84,7 @@ class SAC:
             keys
         )
 
-        critic_loss, actor_loss, ent_coef_loss = losses
-        self.cumulated_loss += critic_loss
+        return losses
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(

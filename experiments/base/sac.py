@@ -6,7 +6,7 @@ from tqdm import tqdm
 from experiments.base.utils import save_data
 from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
-from slimsac.sample_collection.utils import collect_single_sample
+from slimsac.sample_collection.utils import collect_single_sample, evaluate_policy
 
 
 def train(
@@ -20,6 +20,8 @@ def train(
     env.reset()
     episode_returns_per_epoch = [[0]]
     episode_lengths_per_epoch = [[0]]
+    critic_losses_per_epoch = [[0]]
+    actor_losses_per_epoch = [[0]]
 
     for idx_epoch in tqdm(range(p["n_epochs"])):
         n_training_steps_epoch = 0
@@ -39,25 +41,39 @@ def train(
             if has_reset and n_training_steps_epoch < p["n_training_steps_per_epoch"]:
                 episode_returns_per_epoch[idx_epoch].append(0)
                 episode_lengths_per_epoch[idx_epoch].append(0)
+                critic_losses_per_epoch[idx_epoch].append(0)
+                actor_losses_per_epoch[idx_epoch].append(0)
 
             if n_training_steps > p["learning_starts"]:
-                agent.update_online_params(n_training_steps, rb, update_key)
+                critic_loss, actor_loss, _ = agent.update_online_params(n_training_steps, rb, update_key)
+                critic_losses_per_epoch[idx_epoch][-1] += critic_loss
+                actor_losses_per_epoch[idx_epoch][-1] += actor_loss
 
         avg_return = np.mean(episode_returns_per_epoch[idx_epoch])
         avg_length_episode = np.mean(episode_lengths_per_epoch[idx_epoch])
+        avg_critic_loss = np.mean(critic_losses_per_epoch[idx_epoch])
+        avg_actor_loss = np.mean(actor_losses_per_epoch[idx_epoch])
         n_episodes = len(episode_lengths_per_epoch[idx_epoch])
-        print(f"\nEpoch {idx_epoch}: Return {avg_return} averaged on {n_episodes} episodes.\n", flush=True)
+        eval_return, eval_length = evaluate_policy(env, agent, p)
+        print(f"\nEpoch {idx_epoch}: Return {avg_return} ({n_episodes} episodes) | Eval: Return {eval_return}, Length {eval_length}\n", flush=True)
+
         p["wandb"].log(
             {
                 "epoch": idx_epoch,
                 "n_training_steps": n_training_steps,
-                "avg_return": avg_return,
-                "avg_length_episode": avg_length_episode,
+                "rollout/avg_return": avg_return,
+                "rollout/avg_length_episode": avg_length_episode,
+                "train/avg_critic_loss": avg_critic_loss,
+                "train/avg_actor_loss": avg_actor_loss,
+                "eval/avg_return": eval_return,
+                "eval/avg_length_episode": eval_length,
             }
         )
 
         if idx_epoch < p["n_epochs"] - 1:
             episode_returns_per_epoch.append([0])
             episode_lengths_per_epoch.append([0])
+            critic_losses_per_epoch.append([0])
+            actor_losses_per_epoch.append([0])
 
         save_data(p, episode_returns_per_epoch, episode_lengths_per_epoch, agent.get_model())
