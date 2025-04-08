@@ -22,7 +22,7 @@ def prepare_logs(algo_name: str, argvs: List[str]):
     p["algo_name"] = algo_name
     p["save_path"] = os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
-        f"../logs/{env_name}/exp_output/{p['experiment_name']}/{p['algo_name']}",
+        f"../logs/{p['experiment_name']}/{env_name}/{p['algo_name']}",
     )
 
     check_experiment(p)
