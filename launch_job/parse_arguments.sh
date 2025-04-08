@@ -70,4 +70,5 @@ function parse_arguments() {
 
     ARGS="$ARGS --algo_name $ALGO_NAME"
     ARGS="$ARGS --experiment_name $EXPERIMENT_NAME"
+    ARGS="$ARGS --env_name $ENV_NAME"
 }
