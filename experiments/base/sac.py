@@ -46,8 +46,7 @@ def train(
                 episode_length = 0
 
             if n_training_steps > p["learning_starts"]:
-                critic_loss, actor_loss, _ = agent.update_online_params(n_training_steps, rb, update_key)
-                ent_coef = agent.ent_coef.apply(agent.ent_coef_params)
+                critic_loss, actor_loss, ent_coef = agent.update_online_params(n_training_steps, rb, update_key)
 
                 p["wandb"].log({
                     "global_step": n_training_steps,
