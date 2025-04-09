@@ -18,6 +18,6 @@ echo "launch train $ALGO_NAME local"
 for (( seed=$FIRST_SEED; seed<=$LAST_SEED; seed++ ))
 do
     tmux send-keys -t sbx\
-    "python3 experiments/$ALGO_NAME.py --seed $seed $ARGS >> experiments/logs/$EXPERIMENT_NAME/$ENV_NAME/$ALGO_NAME/seed_$seed.out 2>&1 &" ENTER
+    "python3 experiments/$ALGO_NAME.py --seed $seed $ARGS >> experiments/logs/$ENV_NAME/$EXPERIMENT_NAME/$ALGO_NAME/seed_$seed.out 2>&1 &" ENTER
 done
 tmux send-keys -t sbx "wait" ENTER

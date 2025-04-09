@@ -25,7 +25,7 @@ def prepare_logs(algo_name: str, argvs: List[str]):
     p["algo_name"] = algo_name
     p["save_path"] = os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
-        f"../logs/{p['experiment_name']}/{env_name}/{p['algo_name']}",
+        f"../logs/{env_name}/{p['experiment_name']}/{p['algo_name']}",
     )
 
     check_experiment(p)
@@ -44,7 +44,6 @@ def prepare_logs(algo_name: str, argvs: List[str]):
     return p
 
 
-# TODO: paths currently wrong (adjusted to launch), does not work on remote
 def check_experiment(p: dict):
     # check if the experiment has been run already
     returns_path = os.path.join(p["save_path"], "episode_returns_and_lengths", str(p["seed"]) + ".npy")

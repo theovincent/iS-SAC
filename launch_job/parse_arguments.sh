@@ -66,7 +66,7 @@ function parse_arguments() {
         GPU=false
     fi
 
-    [ -d experiments/logs/$EXPERIMENT_NAME/$ENV_NAME/$ALGO_NAME ] || mkdir -p experiments/logs/$EXPERIMENT_NAME/$ENV_NAME/$ALGO_NAME
+    [ -d experiments/logs/$ENV_NAME/$EXPERIMENT_NAME/$ALGO_NAME ] || mkdir -p experiments/logs/$ENV_NAME/$EXPERIMENT_NAME/$ALGO_NAME
 
     ARGS="$ARGS --experiment_name $EXPERIMENT_NAME"
     ARGS="$ARGS --env_name $ENV_NAME"
