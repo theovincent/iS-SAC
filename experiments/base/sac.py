@@ -64,6 +64,7 @@ def train(
         eval_return, eval_length = evaluate_policy(env, agent, p)
         print(f"\nEpoch {idx_epoch}: Eval Return {eval_return:.2f}, Eval Length {eval_length:.1f}\n", flush=True)
         p["wandb"].log({
+            "global_step": n_training_steps,
             "epoch": idx_epoch,
             "eval/mean_reward": eval_return,
             "eval/mean_ep_length": eval_length,
