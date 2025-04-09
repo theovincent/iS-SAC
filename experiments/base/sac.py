@@ -17,12 +17,10 @@ def train(
 ):
     n_training_steps = 0
     env.reset()
-    metrics = MetricTracker([
-        "episode_returns",
-        "episode_lengths",
-        "critic_losses",
-        "actor_losses",
-    ])
+    metrics = MetricTracker(["episode_returns", "episode_lengths"])
+
+    current_return = 0
+    current_length = 0
 
     for idx_epoch in tqdm(range(p["n_epochs"])):
         n_training_steps_epoch = 0
@@ -35,47 +33,42 @@ def train(
                 exploration_key, env, agent, rb, p, n_training_steps
             )
 
-            n_training_steps_epoch += 1
-            n_training_steps += 1
+            current_return += reward
+            current_length += 1
 
-            metrics.add_to_last("episode_returns", reward)
-            metrics.add_to_last("episode_lengths", 1)
-
-            if has_reset and n_training_steps_epoch < p["n_training_steps_per_epoch"]:
-                metrics.append_new_episode()
+            if has_reset:
+                metrics.add_rolling("episode_returns", current_return)
+                metrics.add_rolling("episode_lengths", current_length)
+                current_return = 0
+                current_length = 0
 
             if n_training_steps > p["learning_starts"]:
                 critic_loss, actor_loss, _ = agent.update_online_params(n_training_steps, rb, update_key)
-                metrics.add_to_last("critic_losses", critic_loss)
-                metrics.add_to_last("actor_losses", actor_loss)
+                ent_coef = agent.ent_coef.apply(agent.ent_coef_params)
+
+                # Log step-wise training metrics
+                p["wandb"].log({
+                    "train/critic_loss": critic_loss,
+                    "train/actor_loss": actor_loss,
+                    "train/ent_coef": ent_coef,
+                    "rollout/ep_rew_mean": metrics.get_rolling_mean("episode_returns"),
+                    "rollout/ep_len_mean": metrics.get_rolling_mean("episode_lengths"),
+                    "global_step": n_training_steps
+                })
+
+            n_training_steps_epoch += 1
+            n_training_steps += 1
 
         fps = n_training_steps_epoch / (time.time() - start_time)
-        avg_return = metrics.mean_last_epoch("episode_returns")
-        avg_length_episode = metrics.mean_last_epoch("episode_lengths")
-        avg_critic_loss = metrics.mean_last_epoch("critic_losses")
-        avg_actor_loss = metrics.mean_last_epoch("actor_losses")
-        ent_coef = agent.ent_coef.apply(agent.ent_coef_params)
-        n_episodes = metrics.n_episodes_last_epoch()
         eval_return, eval_length = evaluate_policy(env, agent, p)
 
-        print(f"\nEpoch {idx_epoch}: Return {avg_return:.2f} ({n_episodes} episodes) | Eval: Return {eval_return:.2f}, Length {eval_length:.1f} | FPS: {fps:.1f}\n", flush=True)
+        print(f"\nEpoch {idx_epoch}: Rollout Avg Return {metrics.get_rolling_mean('episode_returns'):.2f} | Eval: Return {eval_return:.2f}, Length {eval_length:.1f} | FPS: {fps:.1f}\n", flush=True)
 
-        p["wandb"].log(
-            {
-                "epoch": idx_epoch,
-                "n_training_steps": n_training_steps,
-                "rollout/avg_return": avg_return,
-                "rollout/avg_length_episode": avg_length_episode,
-                "train/avg_critic_loss": avg_critic_loss,
-                "train/avg_actor_loss": avg_actor_loss,
-                "train/ent_coef": ent_coef,
-                "train/fps": fps,
-                "eval/avg_return": eval_return,
-                "eval/avg_length_episode": eval_length,
-            }
-        )
+        p["wandb"].log({
+            "epoch": idx_epoch,
+            "eval/mean_reward": eval_return,
+            "eval/mean_ep_length": eval_length,
+            "train/fps": fps,
+        })
 
-        if idx_epoch < p["n_epochs"] - 1:
-            metrics.append_new_epoch()
-
-        save_data(p, metrics.get("episode_returns"), metrics.get("episode_lengths"), agent.get_model())
+        save_data(p, metrics.get_all("episode_returns"), metrics.get_all("episode_lengths"), agent.get_model())

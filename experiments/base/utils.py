@@ -3,6 +3,7 @@ import json
 import os
 import pickle
 import time
+from collections import deque
 from typing import List
 
 import numpy as np
@@ -136,25 +137,19 @@ def save_data(p: dict, episode_returns: list, episode_lengths: list, model):
 
 
 class MetricTracker:
-    def __init__(self, keys):
-        self.metrics = {key: [[0]] for key in keys}
+    def __init__(self, keys, window_size=100):
+        self.rolling_metrics = {key: deque(maxlen=window_size) for key in keys}
+        self.step_metrics = []
 
-    def append_new_episode(self):
-        for key in self.metrics:
-            self.metrics[key][-1].append(0)
+    def add_rolling(self, key, value):
+        self.rolling_metrics[key].append(value)
 
-    def append_new_epoch(self):
-        for key in self.metrics:
-            self.metrics[key].append([0])
+    def get_rolling_mean(self, key):
+        values = self.rolling_metrics[key]
+        return np.mean(values) if values else 0.0
 
-    def add_to_last(self, key, value):
-        self.metrics[key][-1][-1] += value
+    def log_step_metrics(self, step_data):
+        self.step_metrics.append(step_data)
 
-    def mean_last_epoch(self, key):
-        return np.mean(self.metrics[key][-1])
-
-    def n_episodes_last_epoch(self):
-        return len(next(iter(self.metrics.values()))[-1])
-
-    def get(self, key):
-        return self.metrics[key]
+    def get_all(self, key):
+        return list(self.rolling_metrics[key])
