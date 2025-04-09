@@ -2,7 +2,7 @@ import time
 import jax
 import numpy as np
 from collections import deque
-from tqdm import tqdm
+from tqdm import trange
 
 from experiments.base.utils import save_data
 from slimsac.networks.sac import SAC
@@ -16,6 +16,7 @@ def train(
     agent: SAC,
     env,
     rb: ReplayBuffer,
+    eval_freq: int = 10000,
 ):
     n_training_steps = 0
     env.reset()
@@ -25,50 +26,44 @@ def train(
     episode_return = 0
     episode_length = 0
 
-    for idx_epoch in tqdm(range(p["n_epochs"])):
-        n_training_steps_epoch = 0
-        has_reset = False
-        start_time = time.time()
+    start_time = time.time()
 
-        while n_training_steps_epoch < p["n_training_steps_per_epoch"] or not has_reset:
-            key, update_key, exploration_key = jax.random.split(key, 3)
-            reward, has_reset = collect_single_sample(
-                exploration_key, env, agent, rb, p, n_training_steps
-            )
+    for n_training_steps in trange(p["n_samples"], desc="Training"):
+        key, update_key, exploration_key = jax.random.split(key, 3)
+        reward, has_reset = collect_single_sample(
+            exploration_key, env, agent, rb, p, n_training_steps
+        )
 
-            episode_return += reward
-            episode_length += 1
+        episode_return += reward
+        episode_length += 1
 
-            if has_reset:
-                rolling_returns.append(episode_return)
-                rolling_lengths.append(episode_length)
-                episode_return = 0
-                episode_length = 0
+        if has_reset:
+            rolling_returns.append(episode_return)
+            rolling_lengths.append(episode_length)
+            episode_return = 0
+            episode_length = 0
 
-            if n_training_steps > p["learning_starts"]:
-                critic_loss, actor_loss, ent_coef = agent.update_online_params(n_training_steps, rb, update_key)
+        if n_training_steps > p["learning_starts"]:
+            critic_loss, actor_loss, ent_coef = agent.update_online_params(n_training_steps, rb, update_key)
 
+            p["wandb"].log({
+                "global_step": n_training_steps,
+                "train/critic_loss": critic_loss,
+                "train/actor_loss": actor_loss,
+                "train/ent_coef": ent_coef,
+                "rollout/ep_rew_mean": np.mean(rolling_returns) if rolling_returns else 0.0,
+                "rollout/ep_len_mean": np.mean(rolling_lengths) if rolling_lengths else 0.0,
+            })
+
+            if n_training_steps % eval_freq == 0:
+                fps = eval_freq / (time.time() - start_time)
+                eval_return, eval_length = evaluate_policy(env, agent, p)
                 p["wandb"].log({
                     "global_step": n_training_steps,
-                    "train/critic_loss": critic_loss,
-                    "train/actor_loss": actor_loss,
-                    "train/ent_coef": ent_coef,
-                    "rollout/ep_rew_mean": np.mean(rolling_returns) if rolling_returns else 0.0,
-                    "rollout/ep_len_mean": np.mean(rolling_lengths) if rolling_lengths else 0.0,
+                    "eval/mean_reward": eval_return,
+                    "eval/mean_ep_length": eval_length,
+                    "train/fps": fps,
                 })
+                start_time = time.time()
 
-            n_training_steps_epoch += 1
-            n_training_steps += 1
-
-        fps = n_training_steps_epoch / (time.time() - start_time)
-        eval_return, eval_length = evaluate_policy(env, agent, p)
-        print(f"\nEpoch {idx_epoch}: Eval Return {eval_return:.2f}, Eval Length {eval_length:.1f}\n", flush=True)
-        p["wandb"].log({
-            "global_step": n_training_steps,
-            "epoch": idx_epoch,
-            "eval/mean_reward": eval_return,
-            "eval/mean_ep_length": eval_length,
-            "train/fps": fps,
-        })
-
-        save_data(p, list(rolling_returns), list(rolling_lengths), agent.get_model())
+    save_data(p, list(rolling_returns), list(rolling_lengths), agent.get_model())

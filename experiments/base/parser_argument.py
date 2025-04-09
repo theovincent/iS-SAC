@@ -76,7 +76,7 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=5000,
     )
     parser.add_argument(
-        "-n",
+        "-uh",
         "--update_horizon",
         help="Value of n in n-step TD update.",
         type=int,
@@ -111,18 +111,11 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=1_000,
     )
     parser.add_argument(
-        "-ne",
-        "--n_epochs",
-        help="Number of epochs to perform.",
+        "-n",
+        "--n_samples",
         type=int,
-        default=100,
-    )
-    parser.add_argument(
-        "-ntspe",
-        "--n_training_steps_per_epoch",
-        help="Number of training steps per epoch.",
-        type=int,
-        default=10_000,
+        help="number of collected samples.",
+        default=1_000_000,
     )
     parser.add_argument(
         "-utd",
