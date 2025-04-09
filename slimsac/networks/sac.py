@@ -104,19 +104,19 @@ class SAC:
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         def critic_loss_fn(params):
             return self.critic_loss_on_batch(params, actor_params, ent_coef_params, target_params, batch_samples, critic_keys)
-        new_critic_params, new_critic_opt_state, critic_loss = self._update(critic_loss_fn, critic_params, critic_opt_state)
+        new_critic_params, new_critic_opt_state, critic_loss = self._update(critic_loss_fn, critic_params, self.critic_optimizer, critic_opt_state)
 
         # Update Actor
         actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
         def actor_loss_fn(params):
             return self.actor_loss_on_batch(params, new_critic_params, ent_coef_params, batch_samples, actor_keys)
-        new_actor_params, new_actor_opt_state, actor_loss, mean_entropy = self._update(actor_loss_fn, actor_params, actor_opt_state, return_aux=True)
+        new_actor_params, new_actor_opt_state, actor_loss, mean_entropy = self._update(actor_loss_fn, actor_params, self.actor_optimizer, actor_opt_state, return_aux=True)
 
         # Update Entropy Coefficient
         def ent_loss_fn(params):
             ent_coef_value = self.ent_coef.apply(params)
             return jnp.log(ent_coef_value) * (mean_entropy - self.target_entropy)
-        new_ent_coef_params, new_ent_coef_opt_state, ent_coef_loss = self._update(ent_loss_fn, ent_coef_params, ent_coef_opt_state)
+        new_ent_coef_params, new_ent_coef_opt_state, ent_coef_loss = self._update(ent_loss_fn, ent_coef_params, self.ent_coef_optimizer, ent_coef_opt_state)
 
         # Update Target
         new_target_params = optax.incremental_update(new_critic_params, target_params, self.tau)
@@ -132,12 +132,12 @@ class SAC:
             (critic_loss, actor_loss, ent_coef_loss)
         )
 
-    def _update(self, loss_fn, params, opt_state, return_aux=False):
+    def _update(self, loss_fn, params, optimizer, opt_state, return_aux=False):
         if return_aux:
             (loss, aux), grads = jax.value_and_grad(loss_fn, has_aux=True)(params)
         else:
             loss, grads = jax.value_and_grad(loss_fn)(params)
-        updates, opt_state = self.actor_optimizer.update(grads, opt_state)
+        updates, opt_state = optimizer.update(grads, opt_state)
         params = optax.apply_updates(params, updates)
         return (params, opt_state, loss, aux) if return_aux else (params, opt_state, loss)
 
