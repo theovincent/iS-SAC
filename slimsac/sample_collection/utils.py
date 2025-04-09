@@ -1,15 +1,6 @@
-import jax
-from functools import partial
-
 import numpy as np
 
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, TransitionElement
-
-
-@partial(jax.jit, static_argnames="actor_apply")
-def select_action(actor_apply, actor_params, state, key=None):
-    action, _ = actor_apply(actor_params, state, noise_key=key)
-    return action
 
 
 def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps: int):
@@ -17,7 +8,7 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
         action = agent.action_space.sample()
     else:
         state = env.state[..., None]
-        action = np.array(select_action(agent.actor.apply, agent.actor_params, state, key))
+        action = np.array(agent.select_action(state, key))
 
     obs = env.observation
     reward, absorbing = env.step(action)
@@ -38,6 +29,7 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
 
     return reward, episode_end
 
+
 def evaluate_policy(env, agent, p, n_episodes=1):
     returns = []
     lengths = []
@@ -50,7 +42,7 @@ def evaluate_policy(env, agent, p, n_episodes=1):
 
         while not done and length < p["horizon"]:
             state = env.state[..., None]
-            action = np.array(agent.actor.apply(agent.actor_params, state, noise_key=None)[0])
+            action = np.array(agent.select_action(state, key=None))
             reward, absorbing = env.step(action)
             done = absorbing or env.n_steps >= p["horizon"]
             total_reward += reward

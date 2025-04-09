@@ -169,6 +169,11 @@ class SAC:
         q_value = jnp.min(q_value_double, axis=0)
         return ent_coef_value * log_prob - q_value, -log_prob
 
+    @partial(jax.jit, static_argnames="self")
+    def select_action(self, state, key=None):
+        action, _ = self.actor.apply(self.actor_params, state, noise_key=key)
+        return action
+
     def get_model(self):
         return {
             "actor": self.actor_params,
