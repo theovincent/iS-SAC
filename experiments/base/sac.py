@@ -18,7 +18,6 @@ def train(
     rb: ReplayBuffer,
     eval_freq: int = 10000,
 ):
-    n_training_steps = 0
     env.reset()
     rolling_returns = deque(maxlen=100)
     rolling_lengths = deque(maxlen=100)

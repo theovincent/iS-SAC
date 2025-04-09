@@ -170,8 +170,8 @@ class SAC:
         return ent_coef_value * log_prob - q_value, -log_prob
 
     @partial(jax.jit, static_argnames="self")
-    def select_action(self, state, key=None):
-        action, _ = self.actor.apply(self.actor_params, state, noise_key=key)
+    def select_action(self, state, actor_params, key=None):
+        action, _ = self.actor.apply(actor_params, state, noise_key=key)
         return action
 
     def get_model(self):
