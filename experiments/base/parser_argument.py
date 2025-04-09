@@ -159,16 +159,6 @@ def add_n_networks(parser: argparse.ArgumentParser):
     )
 
 
-def add_target_sync_tau(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-tst",
-        "--target_sync_tau",
-        help="Sync tau for each target Q-network to its corresponding online Q-network. (D)",
-        type=float,
-        default=0.005,
-    )
-
-
 def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-nb",
@@ -207,7 +197,6 @@ def add_sac_arguments(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_isac_arguments(parser: argparse.ArgumentParser):
     add_n_networks(parser)
-    add_target_sync_tau(parser)
 
 
 @output_added_arguments
@@ -228,7 +217,6 @@ def add_hlsac_arguments(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_ihlsac_arguments(parser: argparse.ArgumentParser):
     add_n_networks(parser)
-    add_target_sync_tau(parser)
     add_histogram_loss_parameters(parser)
 
 
