@@ -61,7 +61,6 @@ class SAC:
             return
 
         batch_samples = replay_buffer.sample()
-        keys = jax.random.split(update_key, batch_samples.action.shape[0])
 
         (
             self.critic_params,
@@ -81,7 +80,7 @@ class SAC:
             self.actor_optimizer_state,
             self.ent_coef_optimizer_state,
             batch_samples,
-            keys
+            update_key
         )
 
         return losses
@@ -97,16 +96,20 @@ class SAC:
             actor_opt_state,
             ent_coef_opt_state,
             batch_samples,
-            keys
+            update_key
     ):
+        critic_key, actor_key = jax.random.split(update_key, 2)
+
         # Update Critic
+        critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         def critic_loss_fn(params):
-            return self.critic_loss_on_batch(params, actor_params, ent_coef_params, target_params, batch_samples, keys)
+            return self.critic_loss_on_batch(params, actor_params, ent_coef_params, target_params, batch_samples, critic_keys)
         new_critic_params, new_critic_opt_state, critic_loss = self._update(critic_loss_fn, critic_params, critic_opt_state)
 
         # Update Actor
+        actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
         def actor_loss_fn(params):
-            return self.actor_loss_on_batch(params, new_critic_params, ent_coef_params, batch_samples, keys)
+            return self.actor_loss_on_batch(params, new_critic_params, ent_coef_params, batch_samples, actor_keys)
         new_actor_params, new_actor_opt_state, actor_loss, mean_entropy = self._update(actor_loss_fn, actor_params, actor_opt_state, return_aux=True)
 
         # Update Entropy Coefficient
