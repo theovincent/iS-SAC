@@ -134,22 +134,3 @@ def save_data(p: dict, episode_returns: list, episode_lengths: list, model):
         indent=4,
     )
     pickle.dump(model, open(model_path, "wb"))
-
-
-class MetricTracker:
-    def __init__(self, keys, window_size=100):
-        self.rolling_metrics = {key: deque(maxlen=window_size) for key in keys}
-        self.step_metrics = []
-
-    def add_rolling(self, key, value):
-        self.rolling_metrics[key].append(value)
-
-    def get_rolling_mean(self, key):
-        values = self.rolling_metrics[key]
-        return np.mean(values) if values else 0.0
-
-    def log_step_metrics(self, step_data):
-        self.step_metrics.append(step_data)
-
-    def get_all(self, key):
-        return list(self.rolling_metrics[key])
