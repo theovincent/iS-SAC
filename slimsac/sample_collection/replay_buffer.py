@@ -125,7 +125,7 @@ class ReplayBuffer:
         o_tm1 = np.zeros(observation_shape, observation_dtype)
         # Initialize the slice for which this observation is valid.
         # The start index for o_tm1 is the start of the n-step trajectory.
-        # The end index for o_tm1 is just moving over stack size.
+        # The end index for o_tm1 is just moving over `stack size`.
         o_tm1_slice = slice(
             trajectory_len - effective_horizon - self._stack_size,
             trajectory_len - effective_horizon - 1,
@@ -135,7 +135,7 @@ class ReplayBuffer:
 
         o_t = np.zeros(observation_shape, observation_dtype)
         # Initialize the slice for which this observation is valid.
-        # The start index for o_t is just moving backwards stack size.
+        # The start index for o_t is just moving backwards `stack size`.
         # The end index for o_t is just the last index of the n-step trajectory.
         o_t_slice = slice(
             trajectory_len - self._stack_size,
