@@ -9,7 +9,6 @@ from slimsac.environments.mujoco import Mujoco
 from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
-from slimsac.sample_collection.sb3_replay_buffer import SB3ReplayBuffer
 
 
 def run(argvs=sys.argv[1:]):
