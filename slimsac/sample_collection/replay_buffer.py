@@ -128,7 +128,7 @@ class ReplayBuffer:
         # The end index for o_tm1 is just moving over stack size.
         o_tm1_slice = slice(
             trajectory_len - effective_horizon - self._stack_size,
-            trajectory_len - effective_horizon,
+            trajectory_len - effective_horizon - 1,
         )
         # The action chosen will be the last transition in the stack.
         a_tm1 = self._trajectory[o_tm1_slice.stop].action
@@ -139,11 +139,11 @@ class ReplayBuffer:
         # The end index for o_t is just the last index of the n-step trajectory.
         o_t_slice = slice(
             trajectory_len - self._stack_size,
-            trajectory_len,
+            trajectory_len - 1,
         )
         # Terminal information will come from the last transition in the stack
-        is_terminal = self._trajectory[o_t_slice.stop - 1].is_terminal
-        episode_end = self._trajectory[o_t_slice.stop - 1].episode_end
+        is_terminal = self._trajectory[o_t_slice.stop].is_terminal
+        episode_end = self._trajectory[o_t_slice.stop].is_terminal
 
         # Slice to accumulate n-step returns. This will be the end
         # transition of o_tm1 plus the effective horizon.
@@ -151,7 +151,7 @@ class ReplayBuffer:
         # returns where the last transition is terminal.
         gamma_slice = slice(
             o_tm1_slice.stop,
-            o_tm1_slice.stop + self._update_horizon,
+            o_tm1_slice.stop + effective_horizon,
         )
         assert o_t_slice.stop - o_tm1_slice.stop == effective_horizon
         assert o_t_slice.stop - 1 >= o_tm1_slice.stop
@@ -165,9 +165,9 @@ class ReplayBuffer:
                 r_t += transition_t.reward * (self._gamma ** (t - gamma_slice.start))
 
             # If we should be accumulating frames for the frame-stack?
-            if o_tm1_slice.start <= t < o_tm1_slice.stop:
+            if o_tm1_slice.start <= t <= o_tm1_slice.stop:
                 o_tm1[..., t - o_tm1_slice.start] = transition_t.observation
-            if o_t_slice.start <= t < o_t_slice.stop:
+            if o_t_slice.start <= t <= o_t_slice.stop:
                 o_t[..., t - o_t_slice.start] = transition_t.observation
 
         return ReplayElement(
