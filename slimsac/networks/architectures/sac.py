@@ -48,7 +48,7 @@ class ActorNet(nn.Module):
         if noise_key is None:
             pre_tanh = mean # deterministic
         else:
-            noise = jax.random.normal(noise_key, shape=mean.shape)
+            noise = jax.random.normal(noise_key, shape=(self.action_dim, ))
             pre_tanh = mean + std * noise
 
         action = jnp.tanh(pre_tanh)

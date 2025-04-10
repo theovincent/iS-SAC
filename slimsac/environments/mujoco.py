@@ -23,3 +23,6 @@ class Mujoco:
         self.n_steps += 1
 
         return reward, absorbing
+
+    def random_action(self):
+        return self.env.action_space.sample()
