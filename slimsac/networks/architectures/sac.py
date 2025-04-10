@@ -10,7 +10,7 @@ class CriticNet(nn.Module):
 
     @nn.compact
     def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
-        x = jnp.squeeze(x, axis=-1)
+        x = jnp.squeeze(x)
         x = jnp.concatenate([x, action], -1)
         for n_units in self.features:
             x = nn.Dense(n_units)(x)
@@ -27,7 +27,7 @@ class ActorNet(nn.Module):
 
     @nn.compact
     def __call__(self, x: jnp.ndarray, noise_key=None) -> tuple[jnp.ndarray, jnp.ndarray]:
-        x = jnp.squeeze(x, axis=-1)
+        x = jnp.squeeze(x)
         for n_units in self.features:
             x = nn.Dense(n_units)(x)
             x = nn.relu(x)

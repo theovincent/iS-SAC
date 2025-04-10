@@ -24,7 +24,7 @@ class SAC:
     ):
         self.key, actor_key, critic_key, ent_key = jax.random.split(key, 4)
 
-        obs = jnp.zeros(observation_dim, dtype=jnp.float32)[..., None]
+        obs = jnp.zeros(observation_dim, dtype=jnp.float32)
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks)
