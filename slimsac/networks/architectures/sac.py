@@ -14,13 +14,13 @@ class EntropyCoef(nn.Module):
 
 
 class CriticNet(nn.Module):
-    net_arch: Sequence[int]
+    features: Sequence[int]
 
     @nn.compact
     def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
         x = jnp.squeeze(x, axis=-1)
         x = jnp.concatenate([x, action], -1)
-        for n_units in self.net_arch:
+        for n_units in self.features:
             x = nn.Dense(n_units)(x)
             x = nn.relu(x)
         x = nn.Dense(1)(x)
@@ -28,7 +28,7 @@ class CriticNet(nn.Module):
 
 
 class ActorNet(nn.Module):
-    net_arch: Sequence[int]
+    features: Sequence[int]
     action_dim: int
     log_std_min: float = -20
     log_std_max: float = 2
@@ -36,7 +36,7 @@ class ActorNet(nn.Module):
     @nn.compact
     def __call__(self, x: jnp.ndarray, noise_key=None) -> tuple[jnp.ndarray, jnp.ndarray]:
         x = jnp.squeeze(x, axis=-1)
-        for n_units in self.net_arch:
+        for n_units in self.features:
             x = nn.Dense(n_units)(x)
             x = nn.relu(x)
 

@@ -97,13 +97,6 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=1e-3,
     )
     parser.add_argument(
-        "-tau",
-        "--tau",
-        help="Tau in target update.",
-        type=float,
-        default=5e-3,
-    )
-    parser.add_argument(
         "-horizon",
         "--horizon",
         help="Horizon for truncation.",
@@ -126,19 +119,29 @@ def add_base_arguments(parser: argparse.ArgumentParser):
     )
     parser.add_argument(
         "-naq",
-        "--net_arch_qf",
+        "--features_qf",
         type=int,
         nargs="*",
-        help="architecture of the critics.",
+        help="List of features for the Q-networks.",
         default=[256, 256],
     )
     parser.add_argument(
         "-nap",
-        "--net_arch_pi",
+        "--features_pi",
         type=int,
         nargs="*",
-        help="architecture of the actor.",
+        help="List of features for the actor.",
         default=[256, 256],
+    )
+
+
+def add_tau(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-tau",
+        "--tau",
+        help="Tau in target update.",
+        type=float,
+        default=5e-3,
     )
 
 
@@ -182,44 +185,52 @@ def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
         default=3,
     )
 
+
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
-    pass
+    add_tau(parser)
 
 
 @output_added_arguments
 def add_isac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
     add_n_networks(parser)
 
 
 @output_added_arguments
 def add_agisac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
     add_n_networks(parser)
 
 
 @output_added_arguments
 def add_gisac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
     add_n_networks(parser)
 
 
 @output_added_arguments
 def add_hlsac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
     add_histogram_loss_parameters(parser)
 
 
 @output_added_arguments
 def add_ihlsac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)
 
 
 @output_added_arguments
 def add_agihlsac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)
 
 
 @output_added_arguments
 def add_gihlsac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)

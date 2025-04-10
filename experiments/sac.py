@@ -36,8 +36,8 @@ def run(argvs=sys.argv[1:]):
         update_horizon=p["update_horizon"],
         update_to_data=p["update_to_data"],
         tau=p["tau"],
-        net_arch_pi=p["net_arch_pi"],
-        net_arch_qf=p["net_arch_qf"],
+        features_pi=p["features_pi"],
+        features_qf=p["features_qf"],
     )
     train(train_key, p, agent, env, rb)
 
