@@ -157,8 +157,7 @@ class SAC:
         return 0.5 * jnp.sum(jnp.square(q_value - target))
 
     def actor_loss_on_batch(self, actor_params, critic_params, ent_coef_params, samples, keys):
-        results = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(actor_params, critic_params, ent_coef_params, samples, keys)
-        losses, entropies = results
+        losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(actor_params, critic_params, ent_coef_params, samples, keys)
         return losses.mean(), entropies.mean()
 
     def actor_loss(self, actor_params, critic_params, ent_coef_params, sample: ReplayElement, key):
@@ -168,9 +167,8 @@ class SAC:
         return ent_coef_value * log_prob - q_value, -log_prob
 
     @partial(jax.jit, static_argnames="self")
-    def select_action(self, state, actor_params, key=None):
-        action, _ = self.actor.apply(actor_params, state, noise_key=key)
-        return action
+    def sample_action(self, state, actor_params, key=None):
+        return self.actor.apply(actor_params, state, noise_key=key)[0]
 
     def get_model(self):
         return {
