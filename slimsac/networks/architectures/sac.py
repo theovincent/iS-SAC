@@ -4,14 +4,6 @@ import flax.linen as nn
 import jax.numpy as jnp
 import jax
 
-class EntropyCoef(nn.Module):
-    ent_coef_init: float = 1.0
-
-    @nn.compact
-    def __call__(self) -> jnp.ndarray:
-        log_ent_coef = self.param("log_ent_coef", lambda key: jnp.log(jnp.array(self.ent_coef_init)))
-        return jnp.exp(log_ent_coef)
-
 
 class CriticNet(nn.Module):
     features: Sequence[int]
