@@ -19,7 +19,7 @@ def run(argvs=sys.argv[1:]):
     q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
 
     env = Mujoco(p["experiment_name"].split("_")[-1], p["seed"])
-    rb = SB3ReplayBuffer(
+    rb = ReplayBuffer(
         sampling_distribution=UniformSamplingDistribution(p["seed"]),
         batch_size=p["batch_size"],
         max_capacity=p["replay_buffer_capacity"],
@@ -27,8 +27,6 @@ def run(argvs=sys.argv[1:]):
         update_horizon=p["update_horizon"],
         gamma=p["gamma"],
         compress=False,
-        observation_space=env.env.observation_space,
-        action_space=env.env.action_space
     )
     agent = SAC(
         q_key,

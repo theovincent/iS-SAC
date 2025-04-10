@@ -47,26 +47,23 @@ class SB3ReplayBuffer:
 
     def add(self, transition: TransitionElement):
         if self._last_obs is None:
-            self._last_obs = transition.observation
-            return
+            self._last_obs = transition.observation.copy()
 
         reward = transition.reward
-        if self._clipping is not None:
-            reward = self._clipping(reward)
 
         self._rb.add(
             obs=self._last_obs[None],
             next_obs=transition.observation[None],
             action=transition.action[None],
             reward=np.array([reward], dtype=np.float32),
-            done=np.array([transition.is_terminal], dtype=np.float32),
+            done=np.array([transition.is_terminal]),
             infos=[{"TimeLimit.truncated": transition.episode_end}],
         )
 
         if transition.episode_end or transition.is_terminal:
             self._last_obs = None
         else:
-            self._last_obs = transition.observation
+            self._last_obs = transition.observation.copy()
 
     def sample(self, size=None):
         sample: ReplayBufferSamples = self._rb.sample(batch_size=size or self.batch_size)
