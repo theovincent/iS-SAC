@@ -133,7 +133,7 @@ class SAC:
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
-        return -log_ent_coef * (entropy + self.target_entropy)
+        return log_ent_coef * (entropy - self.target_entropy)
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         losses = jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0))(
