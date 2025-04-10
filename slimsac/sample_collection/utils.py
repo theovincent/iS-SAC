@@ -4,7 +4,7 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer, TransitionElem
 
 
 def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps: int):
-    if n_training_steps < p["learning_starts"] and False:
+    if n_training_steps < p["learning_starts"]:
         action = agent.action_space.sample()
     else:
         state = env.state[..., None]
@@ -36,15 +36,15 @@ def evaluate_policy(env, agent, p, n_episodes=1):
 
     for _ in range(n_episodes):
         env.reset()
-        done = False
+        episode_end = False
         total_reward = 0.0
         length = 0
 
-        while not done and length < p["horizon"]:
+        while not episode_end and length < p["horizon"]:
             state = env.state[..., None]
             action = np.array(agent.select_action(state, agent.actor_params, key=None))
             reward, absorbing = env.step(action)
-            done = absorbing or env.n_steps >= p["horizon"]
+            episode_end = absorbing or env.n_steps >= p["horizon"]
             total_reward += reward
             length += 1
 

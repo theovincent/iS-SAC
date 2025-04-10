@@ -34,13 +34,6 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         required=True,
     )
     parser.add_argument(
-        "-env",
-        "--env_name",
-        help="Environment name.",
-        type=str,
-        required=True,
-    )
-    parser.add_argument(
         "-s",
         "--seed",
         help="Seed of the experiment.",
@@ -118,7 +111,7 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=1,
     )
     parser.add_argument(
-        "-naq",
+        "-fq",
         "--features_qf",
         type=int,
         nargs="*",
@@ -126,7 +119,7 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=[256, 256],
     )
     parser.add_argument(
-        "-nap",
+        "-fpi",
         "--features_pi",
         type=int,
         nargs="*",

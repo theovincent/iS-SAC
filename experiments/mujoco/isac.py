@@ -5,7 +5,7 @@ import jax
 
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
-from slimsac.env_wrapper import SACEnvWrapper
+from slimsac.env_wrapper import Mujoco
 from slimsac.networks.isac import iSAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
@@ -17,7 +17,7 @@ def run(argvs=sys.argv[1:]):
 
     q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
 
-    env = SACEnvWrapper(p["env_name"], p["seed"])
+    env = Mujoco(p["env_name"], p["seed"])
     rb = ReplayBuffer(
         sampling_distribution=UniformSamplingDistribution(p["seed"]),
         batch_size=p["batch_size"],
@@ -36,8 +36,8 @@ def run(argvs=sys.argv[1:]):
         update_horizon=p["update_horizon"],
         update_to_data=p["update_to_data"],
         tau=p["tau"],
-        net_arch_pi=p["net_arch_pi"],
-        net_arch_qf=p["net_arch_qf"],
+        features_pi=p["features_pi"],
+        features_qf=p["features_qf"],
         n_networks=p["n_networks"],
     )
     train(train_key, p, agent, env, rb)

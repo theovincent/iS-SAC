@@ -13,8 +13,8 @@ class SAC:
     def __init__(
         self,
         key: jax.random.PRNGKey,
-        observation_space: spaces.Space,
-        action_space: spaces.Space,
+        observation_dim,
+        action_dim,
         learning_rate: float,
         gamma: float,
         update_horizon: int,
@@ -22,32 +22,30 @@ class SAC:
         tau: float,
         features_pi: list,
         features_qf: list,
-        adam_eps: float = 1e-8,
     ):
         self.key, actor_key, critic_key, ent_key = jax.random.split(key, 4)
 
-        obs = jnp.array(observation_space.sample())[..., None]
-        action = jnp.array(action_space.sample())
-        action_dim = int(np.prod(action_space.shape))
+        obs = jnp.zeros(observation_dim, dtype=jnp.float32)[..., None]
+        action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks)
         self.critic = CriticNet(features_qf)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(jax.random.split(critic_key, 2), obs, action)
         self.target_params = self.critic_params.copy()
-        self.critic_optimizer = optax.adam(learning_rate, eps=adam_eps)
+        self.critic_optimizer = optax.adam(learning_rate)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
         self.critic.apply = jax.vmap(self.critic.apply, in_axes=(0, None, None))
 
         # Actor
         self.actor = ActorNet(features_pi, action_dim)
         self.actor_params = self.actor.init(actor_key, obs)
-        self.actor_optimizer = optax.adam(learning_rate, eps=adam_eps)
+        self.actor_optimizer = optax.adam(learning_rate)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
 
         # Entropy coefficient
         self.ent_coef = EntropyCoef(1.0)
         self.ent_coef_params = self.ent_coef.init(ent_key)
-        self.ent_coef_optimizer = optax.adam(learning_rate, eps=adam_eps)
+        self.ent_coef_optimizer = optax.adam(learning_rate)
         self.ent_coef_optimizer_state = self.ent_coef_optimizer.init(self.ent_coef_params)
         self.target_entropy = -np.float32(action_dim)
 
@@ -58,7 +56,7 @@ class SAC:
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
-            return
+            return None
 
         batch_samples = replay_buffer.sample()
 

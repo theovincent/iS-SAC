@@ -30,8 +30,8 @@ class iSAC:
         update_horizon: int,
         update_to_data: int,
         tau: float,
-        net_arch_pi: list,
-        net_arch_qf: list,
+        features_pi: list,
+        features_qf: list,
         n_networks: int,
         adam_eps: float = 1e-8,
     ):
@@ -43,7 +43,7 @@ class iSAC:
         action_dim = int(np.prod(action_space.shape))
 
         # Critic (2 Q networks)
-        self.critic = CriticNet(net_arch_qf)
+        self.critic = CriticNet(features_qf)
         self.critic_params = jax.vmap(jax.vmap(self.critic.init, in_axes=(0, None, None)), in_axes=(0, None, None))(
             jax.random.split(critic_key, self.n_networks * 2).reshape(self.n_networks, 2, 2), obs, action
         )
@@ -53,7 +53,7 @@ class iSAC:
         self.critic.apply = jax.vmap(self.critic.apply, in_axes=(0, None, None))
 
         # Actor
-        self.actor = ActorNet(net_arch_pi, action_dim)
+        self.actor = ActorNet(features_pi, action_dim)
         self.actor_params = self.actor.init(actor_key, obs)
         self.actor_optimizer = optax.adam(learning_rate, eps=adam_eps)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
