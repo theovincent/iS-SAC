@@ -142,13 +142,13 @@ class SAC:
         return losses.mean()
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
-        next_action, next_log_prob = self.sample_action_and_log_prob(actor_params, sample.next_state, key)
+        next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
         next_q_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(
             critic_target_params, sample.next_state, next_action
         )
         next_q = jnp.min(next_q_double, axis=0)
-        target = sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon) * next_q \
-                 - jnp.exp(log_ent_coef) * next_log_prob
+        target = sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon) * next_q
+        target = target - jnp.exp(log_ent_coef) * next_log_prob
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
         return jnp.mean(jnp.square(q_value - target))
 
@@ -159,14 +159,10 @@ class SAC:
         return losses.mean(), entropies.mean()
 
     def actor_loss(self, actor_params, critic_params, log_ent_coef, sample: ReplayElement, key):
-        action, log_prob = self.sample_action_and_log_prob(actor_params, sample.state, key)
+        action, log_prob = self.actor.apply(actor_params, sample.state, noise_key=key)
         q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, action)
         q_value = jnp.min(q_value_double, axis=0)
         return jnp.exp(log_ent_coef) * log_prob - q_value, -log_prob
-
-    def sample_action_and_log_prob(self, actor_params, state, key):
-        action, log_prob = self.actor.apply(actor_params, state, noise_key=key)
-        return action, log_prob
 
     @partial(jax.jit, static_argnames="self")
     def sample_action(self, state, actor_params, key=None):
