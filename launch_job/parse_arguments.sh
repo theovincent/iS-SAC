@@ -3,8 +3,8 @@
 function parse_arguments() {
     IFS='_' read -ra splitted_file_name <<< $(basename $0)
     ALGO_NAME=${splitted_file_name[-1]::-3}
+    ENV_NAME=$(basename $(dirname ${0}))
     ARGS=""
-
     while [[ $# -gt 0 ]]; do
         case $1 in
             --algo_name)
@@ -37,10 +37,6 @@ function parse_arguments() {
                 shift
                 shift
                 ;;
-            -gpu)
-                GPU=true
-                shift
-                ;;
             -?* | ?*)
                 ARGS="$ARGS $1"
                 shift
@@ -61,13 +57,7 @@ function parse_arguments() {
     then
         N_PARALLEL_SEEDS=1
     fi
-    if [[ $GPU == "" ]]
-    then
-        GPU=false
-    fi
 
-    [ -d experiments/logs/$ENV_NAME/$EXPERIMENT_NAME/$ALGO_NAME ] || mkdir -p experiments/logs/$ENV_NAME/$EXPERIMENT_NAME/$ALGO_NAME
+    [ -d experiments/$ENV_NAME/logs/$EXPERIMENT_NAME/$ALGO_NAME ] || mkdir -p experiments/$ENV_NAME/logs/$EXPERIMENT_NAME/$ALGO_NAME
 
-    ARGS="$ARGS --experiment_name $EXPERIMENT_NAME"
-    ARGS="$ARGS --env_name $ENV_NAME"
 }
