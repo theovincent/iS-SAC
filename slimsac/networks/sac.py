@@ -147,8 +147,8 @@ class SAC:
             critic_target_params, sample.next_state, next_action
         )
         next_q = jnp.min(next_q_double, axis=0)
-        target = sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon) * next_q
-        target = target - jnp.exp(log_ent_coef) * next_log_prob
+        target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
+                  * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
         return jnp.mean(jnp.square(q_value - target))
 
