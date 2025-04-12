@@ -27,7 +27,7 @@ def train(
     episode_return = 0
     episode_length = 0
     n_episodes = 0
-    last_log_step = 0
+    last_logged = 0
     start_time = time.time()
 
     for n_training_steps in trange(p["n_samples"], desc="Training"):
@@ -47,7 +47,10 @@ def train(
             episode_return = 0
             episode_length = 0
 
-        log = n_episodes % log_interval == 0 and n_episodes > 0
+        log = False
+        if n_episodes % log_interval == 0 and n_episodes != last_logged:
+            last_logged = n_episodes
+            log = True
 
         if n_training_steps > p["learning_starts"]:
             (
@@ -61,9 +64,7 @@ def train(
                 log = True
 
         if log:
-            fps = (n_training_steps - last_log_step) / (time.time() - start_time)
-            start_time = time.time()
-            last_log_step = n_training_steps
+            fps = n_training_steps / (time.time() - start_time)
             log_dict["rollout/ep_rew_mean"] = np.mean(rolling_returns)
             log_dict["rollout/ep_len_mean"] = np.mean(rolling_lengths)
             log_dict["time/fps"] = fps
