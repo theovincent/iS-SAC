@@ -15,6 +15,7 @@ def train(
     p: dict,
     agent: SAC,
     env,
+    eval_env,
     rb: ReplayBuffer,
     eval_freq: int = 10000,
 ):
@@ -56,7 +57,7 @@ def train(
 
             if n_training_steps % eval_freq == 0:
                 fps = eval_freq / (time.time() - start_time)
-                eval_return, eval_length = evaluate_policy(env, agent, p)
+                eval_return, eval_length = evaluate_policy(eval_env, agent, p)
                 p["wandb"].log({
                     "global_step": n_training_steps,
                     "eval/mean_reward": eval_return,
