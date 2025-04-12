@@ -26,6 +26,7 @@ def train(
 
     episode_return = 0
     episode_length = 0
+    n_episodes = 0
     last_log_step = 0
     start_time = time.time()
 
@@ -42,10 +43,11 @@ def train(
         if has_reset:
             rolling_returns.append(episode_return)
             rolling_lengths.append(episode_length)
+            n_episodes += 1
             episode_return = 0
             episode_length = 0
 
-        log = len(rolling_returns) % log_interval == 0 and len(rolling_returns) > 0
+        log = n_episodes % log_interval == 0 and n_episodes > 0
 
         if n_training_steps > p["learning_starts"]:
             (
