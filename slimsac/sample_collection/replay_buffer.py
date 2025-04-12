@@ -103,7 +103,7 @@ class ReplayBuffer:
     def _make_replay_element(self) -> ReplayElement:
 
         trajectory_len = len(self._trajectory)
-        if trajectory_len == 0:
+        if trajectory_len <= self._stack_size:
             return None
         last_transition = self._trajectory[-1]
         # Check if we have a valid transition, i.e. we either
@@ -146,7 +146,7 @@ class ReplayBuffer:
         # Terminal information will come from the last transition in the stack
         is_terminal = False
         episode_end = False
-        if not trajectory_len >= self._update_horizon + self._stack_size:
+        if not trajectory_len > self._update_horizon + self._stack_size:
             is_terminal = self._trajectory[o_t_slice.stop - 1].is_terminal
             episode_end = self._trajectory[o_t_slice.stop - 1].episode_end
 
@@ -192,7 +192,7 @@ class ReplayBuffer:
         """
         self._trajectory.append(transition)
 
-        if transition.is_terminal:
+        if transition.is_terminal or transition.episode_end:
             while replay_element := self._make_replay_element():
                 yield replay_element
                 self._trajectory.popleft()
@@ -200,9 +200,6 @@ class ReplayBuffer:
         else:
             if replay_element := self._make_replay_element():
                 yield replay_element
-            # If the transition truncates the trajectory then clear it
-            if transition.episode_end:
-                self._trajectory.clear()
 
     def add(self, transition: TransitionElement, **kwargs: Any) -> None:
         for replay_element in self.accumulate(transition):
