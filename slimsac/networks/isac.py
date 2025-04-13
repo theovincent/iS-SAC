@@ -94,7 +94,12 @@ class iSAC:
             update_key
         )
 
-        return losses
+        logs = {
+            "train/critic_loss": losses[0],
+            "train/actor_loss": losses[1],
+            "train/ent_coef": losses[2]
+        }
+        return logs
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(

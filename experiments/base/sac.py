@@ -53,11 +53,7 @@ def train(
             log = True
 
         if n_training_steps > p["learning_starts"]:
-            (
-                log_dict["train/critic_loss"],
-                log_dict["train/actor_loss"],
-                log_dict["train/ent_coef"]
-            ) = agent.update_online_params(n_training_steps, rb, update_key)
+            log_dict.update(agent.update_online_params(n_training_steps, rb, update_key))
 
             if n_training_steps % eval_freq == 0:
                 log_dict["eval/mean_reward"], log_dict["eval/mean_ep_length"] = evaluate_policy(eval_env, agent, p)
