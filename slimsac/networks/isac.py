@@ -67,6 +67,8 @@ class iSAC:
         self.update_to_data = update_to_data
         self.tau = tau
 
+        self.cumulated_critic_losses = np.zeros(self.n_networks)
+
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
             return None
@@ -81,6 +83,7 @@ class iSAC:
             self.critic_optimizer_state,
             self.actor_optimizer_state,
             self.entropy_optimizer_state,
+            self.cumulated_critic_losses,
             losses
         ) = self.learn_on_batch(
             self.critic_params,
@@ -90,6 +93,7 @@ class iSAC:
             self.critic_optimizer_state,
             self.actor_optimizer_state,
             self.entropy_optimizer_state,
+            self.cumulated_critic_losses,
             batch_samples,
             update_key
         )
@@ -99,6 +103,8 @@ class iSAC:
             "train/actor_loss": losses[1],
             "train/ent_coef": losses[2]
         }
+        for idx_network in range(self.n_networks):
+            logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
         return logs
 
     @partial(jax.jit, static_argnames="self")
@@ -111,6 +117,7 @@ class iSAC:
             critic_opt_state,
             actor_opt_state,
             entropy_opt_state,
+            cumulated_critic_losses,
             batch_samples,
             update_key
     ):
@@ -118,7 +125,7 @@ class iSAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        critic_loss, critic_grads = jax.value_and_grad(self.critic_loss_on_batch)(
+        (critic_loss, critic_losses), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
@@ -150,6 +157,8 @@ class iSAC:
             full_target_params, critic_params)
         critic_target_params = extract_first_params(full_target_params)
 
+        cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
+
         return (
             critic_params,
             critic_target_params,
@@ -158,6 +167,7 @@ class iSAC:
             critic_opt_state,
             actor_opt_state,
             entropy_opt_state,
+            cumulated_critic_losses,
             (critic_loss, actor_loss, entropy_loss)
         )
 
@@ -169,7 +179,8 @@ class iSAC:
         losses = jax.vmap(jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None))(
             critic_params, full_target_params, actor_params, log_ent_coef, samples, keys
         )
-        return losses.mean(axis=1).sum(axis=0)
+        losses = losses.mean(axis=1)
+        return losses.sum(axis=0), losses
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
