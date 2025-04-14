@@ -172,10 +172,10 @@ class HLSAC:
         next_q = jnp.min(next_q_double, axis=0)
         target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
                   * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
-        q_logits = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
+        q_logits_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
         projected_target, unsupported_prob = self.project_target_on_support(target)
         projected_target_double = jnp.tile(projected_target, (2, 1))
-        return optax.softmax_cross_entropy(q_logits, projected_target_double).mean(), unsupported_prob
+        return optax.softmax_cross_entropy(q_logits_double, projected_target_double).mean(), unsupported_prob
 
     def project_target_on_support(self, target: jax.Array) -> tuple[Array, Array]:
         erf_support = jax.scipy.special.erf((self.support - target) / (jnp.sqrt(2) * self.sigma))
@@ -185,10 +185,8 @@ class HLSAC:
         )
 
     def get_mean_q(self, critic_params, state, action):
-        q_logits = jax.vmap(self.critic.apply, in_axes=(0, None, None))(
-            critic_params, state, action
-        )
-        return jax.nn.softmax(q_logits) @ self.bin_centers
+        q_logits_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, state, action)
+        return jax.nn.softmax(q_logits_double) @ self.bin_centers
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
