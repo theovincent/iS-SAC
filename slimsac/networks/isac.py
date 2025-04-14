@@ -19,6 +19,13 @@ def build_target(critic_params, critic_target_params):
         jnp.vstack([critic_target_param[jnp.newaxis], critic_param[:-1]]), critic_params, critic_target_params
     )
 
+@jax.jit
+def build_online(critic_params, full_target_params):
+    return jax.tree.map(
+        lambda critic_param, full_target_param:
+        jnp.concatenate([full_target_param[1:], critic_param[-1:]], axis=0), critic_params, full_target_params
+    )
+
 
 class iSAC:
     def __init__(
@@ -148,13 +155,16 @@ class iSAC:
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         # Update critic target
+        # append n - 1 critic params to single critic target params to create full target params
         full_target_params = build_target(critic_params, critic_target_params)
+        # update each target with the corresponding online network
         full_target_params = jax.vmap(
             lambda critic_param, target_param: optax.incremental_update(critic_param, target_param, self.tau))(
             critic_params, full_target_params)
-        critic_params = jax.tree.map(
-            lambda target_param, critic_param: jnp.concatenate([target_param[1:], critic_param[-1:]], axis=0),
-            full_target_params, critic_params)
+        # extract the now (as target) updated online params and append the not updated, nth online params to form
+        # the new online params
+        critic_params = build_online(critic_params, full_target_params)
+        # extract the only actual target, which is not optimized, from the full list again
         critic_target_params = extract_first_params(full_target_params)
 
         cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
