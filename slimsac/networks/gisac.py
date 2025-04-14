@@ -130,7 +130,8 @@ class GISAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        (critic_loss, (critic_losses, critic_variances)), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
+        (critic_loss, (critic_losses, critic_variances)), critic_grads = jax.value_and_grad(
+            self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
@@ -183,7 +184,8 @@ class GISAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         full_target_params = build_target(critic_params, critic_target_params)
-        losses, l2_losses, variances = jax.vmap(jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None))(
+        losses, l2_losses, variances = jax.vmap(
+            jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)),in_axes=(0, 0, None, None, None, None))(
             critic_params, full_target_params, actor_params, log_ent_coef, samples, keys
         )
         return losses.mean(axis=1).sum(axis=0), (l2_losses.mean(axis=1), variances.mean(axis=1))
