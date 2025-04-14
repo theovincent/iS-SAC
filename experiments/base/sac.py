@@ -18,7 +18,7 @@ def train(
     eval_env,
     rb: ReplayBuffer,
     eval_freq: int = 10000,
-    log_interval: int = 4,
+    log_interval: int = 2500,
 ):
     env.reset()
     rolling_returns = deque(maxlen=100)
@@ -26,8 +26,6 @@ def train(
 
     episode_return = 0
     episode_length = 0
-    n_episodes = 0
-    last_logged = 0
     start_time = time.time()
 
     for n_training_steps in trange(p["n_samples"], desc="Training"):
@@ -43,14 +41,10 @@ def train(
         if has_reset:
             rolling_returns.append(episode_return)
             rolling_lengths.append(episode_length)
-            n_episodes += 1
             episode_return = 0
             episode_length = 0
 
-        log = False
-        if n_episodes % log_interval == 0 and n_episodes != last_logged:
-            last_logged = n_episodes
-            log = True
+        log = n_training_steps % log_interval == 0
 
         if n_training_steps > p["learning_starts"]:
             log_dict.update(agent.update_online_params(n_training_steps, rb, update_key))
