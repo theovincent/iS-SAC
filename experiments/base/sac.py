@@ -44,7 +44,7 @@ def train(
             episode_return = 0
             episode_length = 0
 
-        log = n_training_steps % log_interval == 0
+        log = n_training_steps % log_interval == 0 and n_training_steps > 0
 
         if n_training_steps > p["learning_starts"]:
             log_dict.update(agent.update_online_params(n_training_steps, rb, update_key))
