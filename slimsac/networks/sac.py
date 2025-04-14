@@ -3,6 +3,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
+import wandb
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
@@ -67,6 +68,7 @@ class SAC:
             self.critic_optimizer_state,
             self.actor_optimizer_state,
             self.entropy_optimizer_state,
+            targets,
             losses
         ) = self.learn_on_batch(
             self.critic_params,
@@ -83,7 +85,8 @@ class SAC:
         logs = {
             "train/critic_loss": losses[0],
             "train/actor_loss": losses[1],
-            "train/ent_coef": losses[2]
+            "train/ent_coef": losses[2],
+            "train/target_distribution": wandb.Histogram(targets)
         }
         return logs
 
@@ -104,7 +107,7 @@ class SAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        critic_loss, critic_grads = jax.value_and_grad(self.critic_loss_on_batch)(
+        (critic_loss, targets), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
@@ -134,6 +137,7 @@ class SAC:
             critic_opt_state,
             actor_opt_state,
             entropy_opt_state,
+            targets,
             (critic_loss, actor_loss, entropy_loss)
         )
 
@@ -141,10 +145,10 @@ class SAC:
         return log_ent_coef * (entropy - self.target_entropy)
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
-        losses = jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0))(
+        losses, targets = jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0))(
             critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys
         )
-        return losses.mean()
+        return losses.mean(), targets
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
@@ -155,7 +159,7 @@ class SAC:
         target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
                   * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
-        return jnp.mean(jnp.square(q_value - target))
+        return jnp.mean(jnp.square(q_value - target)), target
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
