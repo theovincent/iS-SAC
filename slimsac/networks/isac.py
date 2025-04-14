@@ -176,7 +176,8 @@ class iSAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         full_target_params = build_target(jax.lax.stop_gradient(critic_params), critic_target_params)
-        losses = jax.vmap(jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None))(
+        losses = jax.vmap(
+            jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None))(
             critic_params, full_target_params, actor_params, log_ent_coef, samples, keys
         )
         losses = losses.mean(axis=1)
