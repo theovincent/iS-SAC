@@ -193,9 +193,8 @@ class GISAC:
                   * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
 
-        l2_loss = jnp.square(q_value - target)
-        variance_loss = target**2 - 2 * target * jax.lax.stop_gradient(q_value)
-        return jnp.mean(l2_loss - variance_loss), jnp.mean(l2_loss), jnp.mean(target**2 - target * q_value)
+        loss = q_value**2 + 2 * target * (jax.lax.stop_gradient(q_value) - q_value)
+        return loss.mean(), jnp.square(q_value - target).mean(), jnp.mean(target**2 - target * q_value)
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
