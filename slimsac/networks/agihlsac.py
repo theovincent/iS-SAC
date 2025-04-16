@@ -78,6 +78,7 @@ class aGIHLSAC:
         self.cumulated_unsupported_probs = np.zeros(self.n_networks)
         self.support = jnp.linspace(min_value, max_value, self.n_bins + 1, dtype=jnp.float32)
         self.bin_centers = (self.support[:-1] + self.support[1:]) / 2
+        self.clip_target = lambda target: jnp.clip(target, min_value, max_value)
         self.sigma = sigma
 
         self.cumulated_critic_losses = np.zeros(self.n_networks)
@@ -207,9 +208,9 @@ class aGIHLSAC:
         return optax.softmax_cross_entropy(q_logits_double, projected_target_double).mean(), unsupported_prob
 
     def project_target_on_support(self, target: jax.Array) -> tuple[Array, Array]:
-        erf_support = jax.scipy.special.erf((self.support - target) / (jnp.sqrt(2) * self.sigma))
+        erf_support = jax.scipy.special.erf((self.support - self.clip_target(target)) / (jnp.sqrt(2) * self.sigma))
         return (
-            (erf_support[1:] - erf_support[:-1]) / (erf_support[-1] - erf_support[0] + 1e-6),
+            (erf_support[1:] - erf_support[:-1]) / (erf_support[-1] - erf_support[0] + 1e-9),
             erf_support[0] / 2 + 1 - erf_support[-1] / 2,
         )
 
