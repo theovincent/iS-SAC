@@ -7,7 +7,7 @@ import jax
 
 class CriticNet(nn.Module):
     features: Sequence[int]
-    n_bins: int = 1
+    n_heads: int = 1
 
     @nn.compact
     def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
@@ -16,7 +16,7 @@ class CriticNet(nn.Module):
         for n_units in self.features:
             x = nn.Dense(n_units)(x)
             x = nn.relu(x)
-        x = nn.Dense(self.n_bins)(x)
+        x = nn.Dense(self.n_heads)(x)
         return x
 
 
