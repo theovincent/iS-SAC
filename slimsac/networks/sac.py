@@ -115,7 +115,7 @@ class SAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        (critic_loss, variance), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
+        (critic_loss, critic_variance), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
@@ -138,7 +138,7 @@ class SAC:
         critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
 
         cumulated_critic_losses = optax.incremental_update(critic_loss, cumulated_critic_losses, self.tau)
-        cumulated_critic_variances = optax.incremental_update(variance, cumulated_critic_variances, self.tau)
+        cumulated_critic_variances = optax.incremental_update(critic_variance, cumulated_critic_variances, self.tau)
 
         return (
             critic_params,
