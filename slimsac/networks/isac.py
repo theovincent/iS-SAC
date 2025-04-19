@@ -108,7 +108,6 @@ class iSAC:
         }
         for idx_network in range(self.n_networks):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
-        for idx_network in range(self.n_networks):
             logs[f"networks/{idx_network}_critic_variance"] = self.cumulated_critic_variances[idx_network]
         return logs
 

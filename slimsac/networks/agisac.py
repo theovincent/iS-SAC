@@ -130,12 +130,12 @@ class aGISAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        (critic_loss, (critic_losses, critic_variances)), critic_grads = jax.value_and_grad(
-            self.critic_loss_on_batch, has_aux=True)(
+        critic_grads, (critic_losses, critic_variances) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
+        critic_loss = critic_losses.mean()
 
         # Update actor
         # select random critic for actor update
@@ -193,7 +193,9 @@ class aGISAC:
         target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
                   * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
-        return jnp.mean(jnp.square(q_value - target)), jnp.mean(target**2 - target * q_value)
+        td_loss = jnp.square(q_value - target)
+        variance = jnp.square(target) - q_value * target
+        return jnp.mean(td_loss), jnp.mean(variance)
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
