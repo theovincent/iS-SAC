@@ -8,20 +8,6 @@ from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
-@jax.jit
-def extract_first_params(params):
-    return jax.tree.map(lambda param: param[0], params)
-
-
-@jax.jit
-def build_target(critic_params, critic_target_params):
-    return jax.tree.map(
-        lambda critic_param, critic_target_param: jnp.vstack([critic_target_param[jnp.newaxis], critic_param[:-1]]),
-        critic_params,
-        critic_target_params,
-    )
-
-
 class CrownGISAC:
     def __init__(
         self,
