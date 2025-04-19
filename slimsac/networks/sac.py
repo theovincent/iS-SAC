@@ -3,7 +3,6 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
-import wandb
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
