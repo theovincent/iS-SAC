@@ -130,12 +130,13 @@ class GISAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        (critic_loss, (critic_losses, critic_variances)), critic_grads = jax.value_and_grad(
+        critic_grads, (critic_losses, critic_variances) = jax.grad(
             self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
+        critic_loss = critic_losses.mean()
 
         # Update actor
         # select random critic for actor update
@@ -177,11 +178,11 @@ class GISAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         full_target_params = build_target(critic_params, critic_target_params)
-        losses, l2_losses, variances = jax.vmap(
+        losses, td_losses, variances = jax.vmap(
             jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)),in_axes=(0, 0, None, None, None, None))(
             critic_params, full_target_params, actor_params, log_ent_coef, samples, keys
         )
-        return losses.mean(axis=1).sum(axis=0), (l2_losses.mean(axis=1), variances.mean(axis=1))
+        return losses.mean(axis=1).sum(axis=0), (td_losses.mean(axis=1), variances.mean(axis=1))
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
@@ -193,8 +194,10 @@ class GISAC:
                   * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
 
-        loss = q_value**2 + 2 * target * (jax.lax.stop_gradient(q_value) - q_value)
-        return loss.mean(), jnp.square(q_value - target).mean(), jnp.mean(target**2 - target * q_value)
+        loss = jnp.square(q_value) + 2 * target * (jax.lax.stop_gradient(q_value) - q_value)
+        td_loss = jnp.square(q_value - target)
+        variance = jnp.square(target) - q_value * target
+        return loss.mean(), td_loss.mean(), variance.mean()
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(

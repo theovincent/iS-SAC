@@ -171,9 +171,10 @@ class SAC:
         target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
                   * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
+
         td_loss = jnp.square(q_value - target)
         variance = jnp.square(target) - q_value * target
-        return jnp.mean(td_loss), jnp.mean(variance)
+        return td_loss.mean(), variance.mean()
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
