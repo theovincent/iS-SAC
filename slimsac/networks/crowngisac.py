@@ -34,7 +34,10 @@ class CrownGISAC:
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
-        self.critic_optimizer = optax.adam(learning_rate)
+        self.critic_optimizer = optax.chain(
+            optax.clip_by_global_norm(1.0),
+            optax.adam(learning_rate),
+        )
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
         self.last_idx_mlp_critic = len(features_qf)
 
