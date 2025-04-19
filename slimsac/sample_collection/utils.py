@@ -18,21 +18,12 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
             observation=obs,
             action=action,
             reward=reward if rb._clipping is None else rb._clipping(reward),
-            is_terminal=False,
-            episode_end=False,
+            is_terminal=absorbing,
+            episode_end=episode_end,
         )
     )
 
     if episode_end:
-        rb.add(
-            TransitionElement(
-                observation=env.observation,
-                action=0,
-                reward=0,
-                is_terminal=absorbing,
-                episode_end=episode_end,
-            )
-        )
         env.reset()
 
     return reward, episode_end
