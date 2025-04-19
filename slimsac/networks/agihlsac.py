@@ -148,7 +148,7 @@ class aGIHLSAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        critic_grads, (critic_losses, unsupported_probs, entropies)  = jax.grad(self.critic_loss_on_batch, has_aux=True)(
+        critic_grads, (critic_losses, unsupported_probs, entropies) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
