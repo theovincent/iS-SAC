@@ -36,7 +36,7 @@ class HLSAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks with each n_bins output dim)
-        self.critic = CriticNet(features_qf, n_bins=n_bins)
+        self.critic = CriticNet(features_qf, n_heads=n_bins)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
@@ -68,6 +68,9 @@ class HLSAC:
         self.clip_target = lambda target: jnp.clip(target, min_value, max_value)
         self.sigma = sigma
 
+        self.cumulated_critic_loss = 0
+        self.cumulated_critic_entropy = 0
+
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
             return None
@@ -82,7 +85,9 @@ class HLSAC:
             self.critic_optimizer_state,
             self.actor_optimizer_state,
             self.entropy_optimizer_state,
+            self.cumulated_critic_loss,
             self.cumulated_unsupported_prob,
+            self.cumulated_critic_entropy,
             losses
         ) = self.learn_on_batch(
             self.critic_params,
@@ -92,7 +97,9 @@ class HLSAC:
             self.critic_optimizer_state,
             self.actor_optimizer_state,
             self.entropy_optimizer_state,
+            self.cumulated_critic_loss,
             self.cumulated_unsupported_prob,
+            self.cumulated_critic_entropy,
             batch_samples,
             update_key
         )
@@ -101,7 +108,9 @@ class HLSAC:
             "train/critic_loss": losses[0],
             "train/actor_loss": losses[1],
             "train/ent_coef": losses[2],
-            "train/cumulated_unsupported_prob": self.cumulated_unsupported_prob
+            "networks/0_critic_loss": self.cumulated_critic_loss,
+            "networks/0_cumulated_unsupported_prob": self.cumulated_unsupported_prob,
+            "networks/0_cumulated_critic_entropy": self.cumulated_critic_entropy,
         }
         return logs
 
@@ -115,7 +124,9 @@ class HLSAC:
             critic_opt_state,
             actor_opt_state,
             entropy_opt_state,
+            cumulated_critic_loss,
             cumulated_unsupported_prob,
+            cumulated_critic_entropy,
             batch_samples,
             update_key
     ):
@@ -123,7 +134,7 @@ class HLSAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        (critic_loss, unsupported_prob), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
+        (critic_loss, (unsupported_prob, critic_entropy)), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
@@ -144,7 +155,10 @@ class HLSAC:
 
         # Update critic target
         critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
+
+        cumulated_critic_loss = optax.incremental_update(critic_loss, cumulated_critic_loss, self.tau)
         cumulated_unsupported_prob = optax.incremental_update(unsupported_prob, cumulated_unsupported_prob, self.tau)
+        cumulated_critic_entropy = optax.incremental_update(critic_entropy, cumulated_critic_entropy, self.tau)
 
         return (
             critic_params,
@@ -154,7 +168,9 @@ class HLSAC:
             critic_opt_state,
             actor_opt_state,
             entropy_opt_state,
+            cumulated_critic_loss,
             cumulated_unsupported_prob,
+            cumulated_critic_entropy,
             (critic_loss, actor_loss, entropy_loss)
         )
 
@@ -162,10 +178,10 @@ class HLSAC:
         return log_ent_coef * (entropy - self.target_entropy)
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
-        losses, unsupported_probs = jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0))(
+        losses, unsupported_probs, critic_entropies = jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0))(
             critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys
         )
-        return losses.mean(), unsupported_probs.mean()
+        return losses.mean(), (unsupported_probs.mean(), critic_entropies.mean())
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
@@ -176,7 +192,11 @@ class HLSAC:
         q_logits_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
         projected_target, unsupported_prob = self.project_target_on_support(target)
         projected_target_double = jnp.tile(projected_target, (2, 1))
-        return optax.softmax_cross_entropy(q_logits_double, projected_target_double).mean(), unsupported_prob
+
+        cross_entropy = optax.softmax_cross_entropy(q_logits_double, projected_target_double)
+        log_probs = jnp.log(jnp.maximum(projected_target_double, 1e-5))
+        entropy = -jnp.sum(projected_target * jax.lax.stop_gradient(log_probs), axis=1)
+        return cross_entropy.mean(), unsupported_prob, entropy
 
     def project_target_on_support(self, target: jax.Array) -> tuple[Array, Array]:
         erf_support = jax.scipy.special.erf((self.support - self.clip_target(target)) / (jnp.sqrt(2) * self.sigma))

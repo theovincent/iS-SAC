@@ -82,7 +82,7 @@ class aGIHLSAC:
         self.sigma = sigma
 
         self.cumulated_critic_losses = np.zeros(self.n_networks)
-        self.cumulated_entropies = np.zeros(self.n_networks)
+        self.cumulated_critic_entropies = np.zeros(self.n_networks)
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
@@ -100,7 +100,7 @@ class aGIHLSAC:
             self.entropy_optimizer_state,
             self.cumulated_critic_losses,
             self.cumulated_unsupported_probs,
-            self.cumulated_entropies,
+            self.cumulated_critic_entropies,
             losses
         ) = self.learn_on_batch(
             self.critic_params,
@@ -112,7 +112,7 @@ class aGIHLSAC:
             self.entropy_optimizer_state,
             self.cumulated_critic_losses,
             self.cumulated_unsupported_probs,
-            self.cumulated_entropies,
+            self.cumulated_critic_entropies,
             batch_samples,
             update_key
         )
@@ -125,7 +125,7 @@ class aGIHLSAC:
         for idx_network in range(self.n_networks):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
             logs[f"networks/{idx_network}_cumulated_unsupported_prob"] = self.cumulated_unsupported_probs[idx_network]
-            logs[f"networks/{idx_network}_cumulated_entropy"] = self.cumulated_entropies[idx_network]
+            logs[f"networks/{idx_network}_cumulated_critic_entropy"] = self.cumulated_critic_entropies[idx_network]
         return logs
 
     @partial(jax.jit, static_argnames="self")
@@ -140,7 +140,7 @@ class aGIHLSAC:
             entropy_opt_state,
             cumulated_critic_losses,
             cumulated_unsupported_probs,
-            cumulated_entropies,
+            cumulated_critic_entropies,
             batch_samples,
             update_key
     ):
@@ -148,7 +148,7 @@ class aGIHLSAC:
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        critic_grads, (critic_losses, unsupported_probs, entropies) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
+        critic_grads, (critic_losses, unsupported_probs, critic_entropies) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
@@ -176,7 +176,7 @@ class aGIHLSAC:
 
         cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
         cumulated_unsupported_probs = optax.incremental_update(unsupported_probs, cumulated_unsupported_probs, self.tau)
-        cumulated_entropies = optax.incremental_update(entropies, cumulated_entropies, self.tau)
+        cumulated_critic_entropies = optax.incremental_update(critic_entropies, cumulated_critic_entropies, self.tau)
 
         return (
             critic_params,
@@ -188,7 +188,7 @@ class aGIHLSAC:
             entropy_opt_state,
             cumulated_critic_losses,
             cumulated_unsupported_probs,
-            cumulated_entropies,
+            cumulated_critic_entropies,
             (critic_loss, actor_loss, entropy_loss)
         )
 
@@ -197,12 +197,12 @@ class aGIHLSAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         full_target_params = build_target(critic_params, critic_target_params)
-        losses, unsupported_probs, entropies = jax.vmap(
+        losses, unsupported_probs, critic_entropies = jax.vmap(
             jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None))(
             critic_params, full_target_params, actor_params, log_ent_coef, samples, keys
         )
         losses = losses.mean(axis=1)
-        return losses.sum(axis=0), (losses, unsupported_probs.mean(axis=1), entropies.mean(axis=1))
+        return losses.sum(axis=0), (losses, unsupported_probs.mean(axis=1), critic_entropies.mean(axis=1))
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
@@ -231,10 +231,10 @@ class aGIHLSAC:
         return jax.nn.softmax(q_logits_double) @ self.bin_centers
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
-        losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
+        losses, critic_entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
             actor_params, critic_params, log_ent_coef, samples, keys
         )
-        return losses.mean(), entropies.mean()
+        return losses.mean(), critic_entropies.mean()
 
     def actor_loss(self, actor_params, critic_params, log_ent_coef, sample: ReplayElement, key):
         action, log_prob = self.actor.apply(actor_params, sample.state, noise_key=key)
