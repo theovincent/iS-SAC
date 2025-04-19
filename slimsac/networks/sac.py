@@ -53,8 +53,8 @@ class SAC:
         self.update_to_data = update_to_data
         self.tau = tau
 
-        self.cumulated_critic_losses = 0
-        self.cumulated_critic_variances = 0
+        self.cumulated_critic_loss = 0
+        self.cumulated_critic_variance = 0
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
@@ -70,8 +70,8 @@ class SAC:
             self.critic_optimizer_state,
             self.actor_optimizer_state,
             self.entropy_optimizer_state,
-            self.cumulated_critic_losses,
-            self.cumulated_critic_variances,
+            self.cumulated_critic_loss,
+            self.cumulated_critic_variance,
             losses
         ) = self.learn_on_batch(
             self.critic_params,
@@ -81,8 +81,8 @@ class SAC:
             self.critic_optimizer_state,
             self.actor_optimizer_state,
             self.entropy_optimizer_state,
-            self.cumulated_critic_losses,
-            self.cumulated_critic_variances,
+            self.cumulated_critic_loss,
+            self.cumulated_critic_variance,
             batch_samples,
             update_key
         )
@@ -91,8 +91,8 @@ class SAC:
             "train/critic_loss": losses[0],
             "train/actor_loss": losses[1],
             "train/ent_coef": losses[2],
-            "networks/0_critic_loss": self.cumulated_critic_losses,
-            "networks/0_variance": self.cumulated_critic_variances,
+            "networks/0_critic_loss": self.cumulated_critic_loss,
+            "networks/0_variance": self.cumulated_critic_variance,
         }
         return logs
 
@@ -106,8 +106,8 @@ class SAC:
             critic_opt_state,
             actor_opt_state,
             entropy_opt_state,
-            cumulated_critic_losses,
-            cumulated_critic_variances,
+            cumulated_critic_loss,
+            cumulated_critic_variance,
             batch_samples,
             update_key
     ):
@@ -137,8 +137,8 @@ class SAC:
         # Update critic target
         critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
 
-        cumulated_critic_losses = optax.incremental_update(critic_loss, cumulated_critic_losses, self.tau)
-        cumulated_critic_variances = optax.incremental_update(critic_variance, cumulated_critic_variances, self.tau)
+        cumulated_critic_loss = optax.incremental_update(critic_loss, cumulated_critic_loss, self.tau)
+        cumulated_critic_variance = optax.incremental_update(critic_variance, cumulated_critic_variance, self.tau)
 
         return (
             critic_params,
@@ -148,8 +148,8 @@ class SAC:
             critic_opt_state,
             actor_opt_state,
             entropy_opt_state,
-            cumulated_critic_losses,
-            cumulated_critic_variances,
+            cumulated_critic_loss,
+            cumulated_critic_variance,
             (critic_loss, actor_loss, entropy_loss)
         )
 
