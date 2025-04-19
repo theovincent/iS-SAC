@@ -31,9 +31,7 @@ def train(
     for n_training_steps in trange(p["n_samples"], desc="Training"):
         key, update_key, exploration_key = jax.random.split(key, 3)
         log_dict = {"global_step": n_training_steps}
-        reward, has_reset = collect_single_sample(
-            exploration_key, env, agent, rb, p, n_training_steps
-        )
+        reward, has_reset = collect_single_sample(exploration_key, env, agent, rb, p, n_training_steps)
 
         episode_return += reward
         episode_length += 1

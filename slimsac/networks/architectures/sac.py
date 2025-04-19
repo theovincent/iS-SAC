@@ -39,15 +39,15 @@ class ActorNet(nn.Module):
         std = jnp.exp(log_std)
 
         if noise_key is None:
-            pre_tanh = mean # deterministic
+            pre_tanh = mean  # deterministic
         else:
-            noise = jax.random.normal(noise_key, shape=(self.action_dim, ))
+            noise = jax.random.normal(noise_key, shape=(self.action_dim,))
             pre_tanh = mean + std * noise
 
         action = jnp.tanh(pre_tanh)
 
         # Gaussian log-prob
-        log_prob = -0.5 * (((pre_tanh - mean) / std)**2 + 2 * log_std + jnp.log(2 * jnp.pi))
+        log_prob = -0.5 * (((pre_tanh - mean) / std) ** 2 + 2 * log_std + jnp.log(2 * jnp.pi))
         log_prob = jnp.sum(log_prob, axis=-1)
 
         # Tanh correction

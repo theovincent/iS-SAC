@@ -88,7 +88,7 @@ class HLSAC:
             self.cumulated_critic_loss,
             self.cumulated_unsupported_prob,
             self.cumulated_critic_entropy,
-            losses
+            losses,
         ) = self.learn_on_batch(
             self.critic_params,
             self.critic_target_params,
@@ -101,7 +101,7 @@ class HLSAC:
             self.cumulated_unsupported_prob,
             self.cumulated_critic_entropy,
             batch_samples,
-            update_key
+            update_key,
         )
 
         logs = {
@@ -116,27 +116,27 @@ class HLSAC:
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
-            self,
-            critic_params,
-            critic_target_params,
-            actor_params,
-            log_ent_coef,
-            critic_opt_state,
-            actor_opt_state,
-            entropy_opt_state,
-            cumulated_critic_loss,
-            cumulated_unsupported_prob,
-            cumulated_critic_entropy,
-            batch_samples,
-            update_key
+        self,
+        critic_params,
+        critic_target_params,
+        actor_params,
+        log_ent_coef,
+        critic_opt_state,
+        actor_opt_state,
+        entropy_opt_state,
+        cumulated_critic_loss,
+        cumulated_unsupported_prob,
+        cumulated_critic_entropy,
+        batch_samples,
+        update_key,
     ):
         critic_key, actor_key = jax.random.split(update_key, 2)
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        (critic_loss, (unsupported_prob, critic_entropy)), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
-            critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
-        )
+        (critic_loss, (unsupported_prob, critic_entropy)), critic_grads = jax.value_and_grad(
+            self.critic_loss_on_batch, has_aux=True
+        )(critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys)
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
 
@@ -171,25 +171,28 @@ class HLSAC:
             cumulated_critic_loss,
             cumulated_unsupported_prob,
             cumulated_critic_entropy,
-            (critic_loss, actor_loss, entropy_loss)
+            (critic_loss, actor_loss, entropy_loss),
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
         return log_ent_coef * (entropy - self.target_entropy)
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
-        losses, unsupported_probs, critic_entropies = jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0))(
-            critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys
-        )
+        losses, unsupported_probs, critic_entropies = jax.vmap(
+            self.critic_loss, in_axes=(None, None, None, None, 0, 0)
+        )(critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys)
         return losses.mean(), (unsupported_probs.mean(), critic_entropies.mean())
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
         next_q_double = self.get_mean_q(critic_target_params, sample.next_state, next_action)
         next_q = jnp.min(next_q_double, axis=0)
-        target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
-                  * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
-        q_logits_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
+        target = sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
+            next_q - jnp.exp(log_ent_coef) * next_log_prob
+        )
+        q_logits_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(
+            critic_params, sample.state, sample.action
+        )
         projected_target, unsupported_prob = self.project_target_on_support(target)
         projected_target_double = jnp.tile(projected_target, (2, 1))
 

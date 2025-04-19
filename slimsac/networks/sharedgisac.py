@@ -12,11 +12,13 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 def extract_first_params(params):
     return jax.tree.map(lambda param: param[0], params)
 
+
 @jax.jit
 def build_target(critic_params, critic_target_params):
     return jax.tree.map(
-        lambda critic_param, critic_target_param:
-        jnp.vstack([critic_target_param[jnp.newaxis], critic_param[:-1]]), critic_params, critic_target_params
+        lambda critic_param, critic_target_param: jnp.vstack([critic_target_param[jnp.newaxis], critic_param[:-1]]),
+        critic_params,
+        critic_target_params,
     )
 
 
@@ -85,7 +87,7 @@ class SharedGISAC:
             self.entropy_optimizer_state,
             self.cumulated_critic_losses,
             self.cumulated_critic_variances,
-            losses
+            losses,
         ) = self.learn_on_batch(
             self.critic_params,
             self.actor_params,
@@ -96,14 +98,10 @@ class SharedGISAC:
             self.cumulated_critic_losses,
             self.cumulated_critic_variances,
             batch_samples,
-            update_key
+            update_key,
         )
 
-        logs = {
-            "train/critic_loss": losses[0],
-            "train/actor_loss": losses[1],
-            "train/ent_coef": losses[2]
-        }
+        logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
         for idx_network in range(self.n_networks - 1):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
             logs[f"networks/{idx_network}_critic_variance"] = self.cumulated_critic_variances[idx_network]
@@ -111,17 +109,17 @@ class SharedGISAC:
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
-            self,
-            critic_params,
-            actor_params,
-            log_ent_coef,
-            critic_opt_state,
-            actor_opt_state,
-            entropy_opt_state,
-            cumulated_critic_losses,
-            cumulated_critic_variances,
-            batch_samples,
-            update_key
+        self,
+        critic_params,
+        actor_params,
+        log_ent_coef,
+        critic_opt_state,
+        actor_opt_state,
+        entropy_opt_state,
+        cumulated_critic_losses,
+        cumulated_critic_variances,
+        batch_samples,
+        update_key,
     ):
         critic_key, actor_key, policy_critic_key = jax.random.split(update_key, 3)
 
@@ -162,7 +160,7 @@ class SharedGISAC:
             entropy_opt_state,
             cumulated_critic_losses,
             cumulated_critic_variances,
-            (critic_loss, actor_loss, entropy_loss)
+            (critic_loss, actor_loss, entropy_loss),
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
@@ -179,12 +177,13 @@ class SharedGISAC:
         all_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(
             critic_params,
             jnp.stack([sample.state, sample.next_state], axis=0),
-            jnp.stack([sample.action, next_action], axis=0)
+            jnp.stack([sample.action, next_action], axis=0),
         )
         q_value = all_q_values_double[:, 0, 1:]
         next_q = jnp.min(all_q_values_double[:, 1, :-1], axis=0)
-        target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
-                  * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
+        target = sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
+            next_q - jnp.exp(log_ent_coef) * next_log_prob
+        )
 
         losses = jnp.square(q_value) + 2 * target * (jax.lax.stop_gradient(q_value) - q_value)
         td_losses = jnp.square(q_value - target)
@@ -215,9 +214,7 @@ class SharedGISAC:
         updated_kernel = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
             kernel[..., 1:], kernel[..., :-1], self.tau
         )
-        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
-            bias[..., 1:], bias[..., :-1], self.tau
-        )
+        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(bias[..., 1:], bias[..., :-1], self.tau)
 
         params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[..., :-1].set(updated_kernel)
         params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[..., :-1].set(updated_bias)

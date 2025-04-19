@@ -72,7 +72,7 @@ class SAC:
             self.entropy_optimizer_state,
             self.cumulated_critic_loss,
             self.cumulated_critic_variance,
-            losses
+            losses,
         ) = self.learn_on_batch(
             self.critic_params,
             self.critic_target_params,
@@ -84,7 +84,7 @@ class SAC:
             self.cumulated_critic_loss,
             self.cumulated_critic_variance,
             batch_samples,
-            update_key
+            update_key,
         )
 
         logs = {
@@ -98,18 +98,18 @@ class SAC:
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
-            self,
-            critic_params,
-            critic_target_params,
-            actor_params,
-            log_ent_coef,
-            critic_opt_state,
-            actor_opt_state,
-            entropy_opt_state,
-            cumulated_critic_loss,
-            cumulated_critic_variance,
-            batch_samples,
-            update_key
+        self,
+        critic_params,
+        critic_target_params,
+        actor_params,
+        log_ent_coef,
+        critic_opt_state,
+        actor_opt_state,
+        entropy_opt_state,
+        cumulated_critic_loss,
+        cumulated_critic_variance,
+        batch_samples,
+        update_key,
     ):
         critic_key, actor_key = jax.random.split(update_key, 2)
 
@@ -150,7 +150,7 @@ class SAC:
             entropy_opt_state,
             cumulated_critic_loss,
             cumulated_critic_variance,
-            (critic_loss, actor_loss, entropy_loss)
+            (critic_loss, actor_loss, entropy_loss),
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
@@ -168,8 +168,9 @@ class SAC:
             critic_target_params, sample.next_state, next_action
         )
         next_q = jnp.min(next_q_double, axis=0)
-        target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
-                  * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
+        target = sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
+            next_q - jnp.exp(log_ent_coef) * next_log_prob
+        )
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
 
         td_loss = jnp.square(q_value - target)

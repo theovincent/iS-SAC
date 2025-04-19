@@ -14,11 +14,13 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 def extract_first_params(params):
     return jax.tree.map(lambda param: param[0], params)
 
+
 @jax.jit
 def build_target(critic_params, critic_target_params):
     return jax.tree.map(
-        lambda critic_param, critic_target_param:
-        jnp.vstack([critic_target_param[jnp.newaxis], critic_param[:-1]]), critic_params, critic_target_params
+        lambda critic_param, critic_target_param: jnp.vstack([critic_target_param[jnp.newaxis], critic_param[:-1]]),
+        critic_params,
+        critic_target_params,
     )
 
 
@@ -101,7 +103,7 @@ class aGIHLSAC:
             self.cumulated_critic_losses,
             self.cumulated_unsupported_probs,
             self.cumulated_critic_entropies,
-            losses
+            losses,
         ) = self.learn_on_batch(
             self.critic_params,
             self.critic_target_params,
@@ -114,14 +116,10 @@ class aGIHLSAC:
             self.cumulated_unsupported_probs,
             self.cumulated_critic_entropies,
             batch_samples,
-            update_key
+            update_key,
         )
 
-        logs = {
-            "train/critic_loss": losses[0],
-            "train/actor_loss": losses[1],
-            "train/ent_coef": losses[2]
-        }
+        logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
         for idx_network in range(self.n_networks):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
             logs[f"networks/{idx_network}_cumulated_unsupported_prob"] = self.cumulated_unsupported_probs[idx_network]
@@ -130,27 +128,27 @@ class aGIHLSAC:
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
-            self,
-            critic_params,
-            critic_target_params,
-            actor_params,
-            log_ent_coef,
-            critic_opt_state,
-            actor_opt_state,
-            entropy_opt_state,
-            cumulated_critic_losses,
-            cumulated_unsupported_probs,
-            cumulated_critic_entropies,
-            batch_samples,
-            update_key
+        self,
+        critic_params,
+        critic_target_params,
+        actor_params,
+        log_ent_coef,
+        critic_opt_state,
+        actor_opt_state,
+        entropy_opt_state,
+        cumulated_critic_losses,
+        cumulated_unsupported_probs,
+        cumulated_critic_entropies,
+        batch_samples,
+        update_key,
     ):
         critic_key, actor_key, policy_critic_key = jax.random.split(update_key, 3)
 
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        critic_grads, (critic_losses, unsupported_probs, critic_entropies) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
-            critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
-        )
+        critic_grads, (critic_losses, unsupported_probs, critic_entropies) = jax.grad(
+            self.critic_loss_on_batch, has_aux=True
+        )(critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys)
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
         critic_loss = critic_losses.mean()
@@ -172,7 +170,9 @@ class aGIHLSAC:
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         # Update critic target
-        critic_target_params = optax.incremental_update(extract_first_params(critic_params), critic_target_params, self.tau)
+        critic_target_params = optax.incremental_update(
+            extract_first_params(critic_params), critic_target_params, self.tau
+        )
 
         cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
         cumulated_unsupported_probs = optax.incremental_update(unsupported_probs, cumulated_unsupported_probs, self.tau)
@@ -189,7 +189,7 @@ class aGIHLSAC:
             cumulated_critic_losses,
             cumulated_unsupported_probs,
             cumulated_critic_entropies,
-            (critic_loss, actor_loss, entropy_loss)
+            (critic_loss, actor_loss, entropy_loss),
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
@@ -198,9 +198,8 @@ class aGIHLSAC:
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         full_target_params = build_target(critic_params, critic_target_params)
         losses, unsupported_probs, critic_entropies = jax.vmap(
-            jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None))(
-            critic_params, full_target_params, actor_params, log_ent_coef, samples, keys
-        )
+            jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None)
+        )(critic_params, full_target_params, actor_params, log_ent_coef, samples, keys)
         losses = losses.mean(axis=1)
         return losses.sum(axis=0), (losses, unsupported_probs.mean(axis=1), critic_entropies.mean(axis=1))
 
@@ -208,9 +207,12 @@ class aGIHLSAC:
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
         next_q_double = self.get_mean_q(critic_target_params, sample.next_state, next_action)
         next_q = jnp.min(next_q_double, axis=0)
-        target = (sample.reward + (1 - sample.is_terminal) * (self.gamma ** self.update_horizon)
-                  * (next_q - jnp.exp(log_ent_coef) * next_log_prob))
-        q_logits_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
+        target = sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
+            next_q - jnp.exp(log_ent_coef) * next_log_prob
+        )
+        q_logits_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(
+            critic_params, sample.state, sample.action
+        )
         projected_target, unsupported_prob = self.project_target_on_support(target)
         projected_target_double = jnp.tile(projected_target, (2, 1))
 
