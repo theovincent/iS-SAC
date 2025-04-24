@@ -19,6 +19,7 @@ class SharedGISAC:
         update_horizon: int,
         update_to_data: int,
         tau: float,
+        target_update_frequency: int,
         features_pi: list,
         features_qf: list,
         n_networks: int,
@@ -54,6 +55,7 @@ class SharedGISAC:
         self.update_horizon = update_horizon
         self.update_to_data = update_to_data
         self.tau = tau
+        self.target_update_frequency = target_update_frequency
 
         self.cumulated_critic_losses = np.zeros(self.n_networks - 1)
         self.cumulated_critic_variances = np.zeros(self.n_networks - 1)
@@ -86,6 +88,9 @@ class SharedGISAC:
             batch_samples,
             update_key,
         )
+
+        if step % self.target_update_frequency == 0:
+            self.critic_params = self.soft_shift_params(self.critic_params)
 
         logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
         for idx_network in range(self.n_networks - 1):
@@ -131,8 +136,6 @@ class SharedGISAC:
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
         entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
-
-        critic_params = self.soft_shift_params(critic_params)
 
         cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
         cumulated_critic_variances = optax.incremental_update(critic_variances, cumulated_critic_variances, self.tau)
@@ -198,9 +201,9 @@ class SharedGISAC:
         bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
 
         updated_kernel = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
-            kernel[..., 1:], kernel[..., :-1], self.tau
+            kernel[..., 1:], kernel[..., :-1], 1.0
         )
-        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(bias[..., 1:], bias[..., :-1], self.tau)
+        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(bias[..., 1:], bias[..., :-1], 1.0)
 
         params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[..., :-1].set(updated_kernel)
         params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[..., :-1].set(updated_bias)

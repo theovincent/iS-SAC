@@ -148,6 +148,16 @@ def add_n_networks(parser: argparse.ArgumentParser):
     )
 
 
+def add_hard_updates(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-tuf",
+        "--target_update_frequency",
+        help="Number of training steps before updating the target Q-network.",
+        type=int,
+        default=200,
+    )
+
+
 def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-nb",
@@ -205,6 +215,7 @@ def add_gisac_arguments(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_sharedgisac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_hard_updates(parser)
     add_n_networks(parser)
 
 
