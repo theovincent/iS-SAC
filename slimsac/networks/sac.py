@@ -92,7 +92,7 @@ class SAC:
             "train/actor_loss": losses[1],
             "train/ent_coef": losses[2],
             "networks/0_critic_loss": self.cumulated_critic_loss,
-            "networks/0_variance": self.cumulated_critic_variance,
+            "networks/0_critic_variance": self.cumulated_critic_variance,
         }
         return logs
 
