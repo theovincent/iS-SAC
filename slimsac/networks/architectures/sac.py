@@ -8,6 +8,7 @@ import jax
 class CriticNet(nn.Module):
     features: Sequence[int]
     n_heads: int = 1
+    layer_norm: bool = False
 
     @nn.compact
     def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
@@ -15,6 +16,8 @@ class CriticNet(nn.Module):
         x = jnp.concatenate([x, action], -1)
         for n_units in self.features:
             x = nn.Dense(n_units)(x)
+            if self.layer_norm:
+                x = nn.LayerNorm()(x)
             x = nn.relu(x)
         x = nn.Dense(self.n_heads)(x)
         return x

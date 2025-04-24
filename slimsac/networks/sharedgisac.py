@@ -30,7 +30,7 @@ class SharedGISAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks with n heads)
-        self.critic = CriticNet(features_qf, n_heads=n_networks)
+        self.critic = CriticNet(features_qf, n_heads=n_networks, layer_norm=True)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
