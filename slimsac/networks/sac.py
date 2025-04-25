@@ -19,6 +19,7 @@ class SAC:
         update_horizon: int,
         update_to_data: int,
         tau: float,
+        target_update_frequency: int,
         features_pi: list,
         features_qf: list,
     ):
@@ -52,6 +53,7 @@ class SAC:
         self.update_horizon = update_horizon
         self.update_to_data = update_to_data
         self.tau = tau
+        self.target_update_frequency = target_update_frequency
 
         self.cumulated_critic_loss = 0
         self.cumulated_critic_variance = 0
@@ -86,6 +88,10 @@ class SAC:
             batch_samples,
             update_key,
         )
+
+        if step % self.target_update_frequency == 0:
+            # Update critic target
+            self.critic_target_params = optax.incremental_update(self.critic_params, self.critic_target_params, 1.0)
 
         logs = {
             "train/critic_loss": losses[0],
@@ -133,9 +139,6 @@ class SAC:
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
         entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
-
-        # Update critic target
-        critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
 
         cumulated_critic_loss = optax.incremental_update(critic_loss, cumulated_critic_loss, self.tau)
         cumulated_critic_variance = optax.incremental_update(critic_variance, cumulated_critic_variance, self.tau)

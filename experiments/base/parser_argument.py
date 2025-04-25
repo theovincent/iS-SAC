@@ -192,6 +192,7 @@ def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_hard_updates(parser)
 
 
 @output_added_arguments

@@ -43,6 +43,7 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         update_horizon=p["update_horizon"],
         update_to_data=p["update_to_data"],
+        target_update_frequency=p["target_update_frequency"],
         tau=p["tau"],
         features_pi=p["features_pi"],
         features_qf=p["features_qf"],
