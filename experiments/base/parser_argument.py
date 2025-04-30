@@ -215,7 +215,6 @@ def add_gisac_arguments(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_sharedgisac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
-    add_hard_updates(parser)
     add_n_networks(parser)
 
 

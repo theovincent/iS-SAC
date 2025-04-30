@@ -19,7 +19,6 @@ class SharedGISAC:
         update_horizon: int,
         update_to_data: int,
         tau: float,
-        target_update_frequency: int,
         features_pi: list,
         features_qf: list,
         n_networks: int,
@@ -31,7 +30,7 @@ class SharedGISAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks with n heads)
-        self.critic = CriticNet(features_qf, n_heads=n_networks, layer_norm=True)
+        self.critic = CriticNet(features_qf, n_heads=n_networks)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
@@ -55,7 +54,6 @@ class SharedGISAC:
         self.update_horizon = update_horizon
         self.update_to_data = update_to_data
         self.tau = tau
-        self.target_update_frequency = target_update_frequency
 
         self.cumulated_critic_losses = np.zeros(self.n_networks - 1)
         self.cumulated_critic_variances = np.zeros(self.n_networks - 1)
