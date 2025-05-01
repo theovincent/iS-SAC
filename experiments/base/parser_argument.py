@@ -261,3 +261,10 @@ def add_gihlsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)
+
+
+@output_added_arguments
+def add_sharedgihlsac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
+    add_n_networks(parser)
+    add_histogram_loss_parameters(parser)
