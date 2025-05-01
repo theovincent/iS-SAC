@@ -171,7 +171,7 @@ class SharedAGISAC:
             next_q - jnp.exp(log_ent_coef) * next_log_prob
         )
 
-        td_losses = jnp.mean(jnp.square(q_value - target), axis=0)
+        td_losses = jnp.square(q_value - target).mean(axis=0)
         variances = jnp.square(target) - q_value * target
         return td_losses, td_losses, variances.mean(axis=0)
 
