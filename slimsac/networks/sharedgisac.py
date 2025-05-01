@@ -48,7 +48,7 @@ class SharedGISAC:
         self.log_ent_coef = jnp.array(np.log(1.0))
         self.entropy_optimizer = optax.adam(learning_rate)
         self.entropy_optimizer_state = self.entropy_optimizer.init(self.log_ent_coef)
-        self.target_entropy = -np.float32(action_dim * n_networks)
+        self.target_entropy = -np.float32(action_dim)
 
         self.gamma = gamma
         self.update_horizon = update_horizon
