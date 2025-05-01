@@ -137,7 +137,7 @@ class aGISAC:
 
         # Update actor
         # select random critic for actor update
-        idx = jax.random.randint(policy_critic_key, (), 0, self.n_networks)
+        idx = jax.random.randint(policy_critic_key, (), 1, self.n_networks)
         selected_critic_params = jax.tree.map(lambda x: x[idx], critic_params)
         actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
@@ -177,11 +177,10 @@ class aGISAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         full_target_params = build_target(critic_params, critic_target_params)
-        losses, variances = jax.vmap(
+        losses, td_losses, variances = jax.vmap(
             jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None)
         )(critic_params, full_target_params, actor_params, log_ent_coef, samples, keys)
-        losses = losses.mean(axis=1)
-        return losses.sum(axis=0), (losses, variances.mean(axis=1))
+        return losses.mean(axis=1).sum(axis=0), (td_losses.mean(axis=1), variances.mean(axis=1))
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
@@ -194,9 +193,9 @@ class aGISAC:
         )
         q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
 
-        td_loss = jnp.square(q_value - target)
+        td_loss = jnp.square(q_value - target).mean()
         variance = jnp.square(target) - q_value * target
-        return td_loss.mean(), variance.mean()
+        return td_loss, td_loss, variance.mean()
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
