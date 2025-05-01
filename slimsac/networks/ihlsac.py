@@ -196,12 +196,15 @@ class iHLSAC:
         return log_ent_coef * (entropy - self.target_entropy)
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
-        full_target_params = build_target(jax.lax.stop_gradient(critic_params), critic_target_params)
-        losses, unsupported_probs, critic_entropies = jax.vmap(
+        full_target_params = build_target(critic_params, critic_target_params)
+        losses, cross_entropy_losses, unsupported_probs, critic_entropies = jax.vmap(
             jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None)
         )(critic_params, full_target_params, actor_params, log_ent_coef, samples, keys)
-        losses = losses.mean(axis=1)
-        return losses.sum(axis=0), (losses, unsupported_probs.mean(axis=1), critic_entropies.mean(axis=1))
+        return losses.mean(axis=1).sum(axis=0), (
+            cross_entropy_losses.mean(axis=1),
+            unsupported_probs.mean(axis=1),
+            critic_entropies.mean(axis=1),
+        )
 
     def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
         next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
@@ -216,10 +219,12 @@ class iHLSAC:
         projected_target, unsupported_prob = self.project_target_on_support(target)
         projected_target_double = jnp.tile(projected_target, (2, 1))
 
-        cross_entropy = optax.softmax_cross_entropy(q_logits_double, projected_target_double)
+        projected_target_double = jax.lax.stop_gradient(projected_target_double)
+
+        cross_entropy = optax.softmax_cross_entropy(q_logits_double, projected_target_double).mean()
         log_probs = jnp.log(jnp.maximum(projected_target_double, 1e-5))
         entropy = -jnp.sum(projected_target * jax.lax.stop_gradient(log_probs), axis=1)
-        return cross_entropy.mean(), unsupported_prob, entropy.mean()
+        return cross_entropy, cross_entropy, unsupported_prob, entropy.mean()
 
     def project_target_on_support(self, target: jax.Array) -> tuple[Array, Array]:
         erf_support = jax.scipy.special.erf((self.support - self.clip_target(target)) / (jnp.sqrt(2) * self.sigma))
