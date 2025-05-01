@@ -1,0 +1,214 @@
+from functools import partial
+import jax
+import jax.numpy as jnp
+import numpy as np
+import optax
+
+from slimsac.networks.architectures.sac import CriticNet, ActorNet
+from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
+
+
+class SharedAGISAC:
+    def __init__(
+        self,
+        key: jax.random.PRNGKey,
+        observation_dim,
+        action_dim,
+        learning_rate: float,
+        gamma: float,
+        update_horizon: int,
+        update_to_data: int,
+        tau: float,
+        features_pi: list,
+        features_qf: list,
+        n_networks: int,
+    ):
+        self.key, actor_key, critic_key, ent_key = jax.random.split(key, 4)
+        self.n_networks = n_networks
+
+        obs = jnp.zeros(observation_dim, dtype=jnp.float32)
+        action = jnp.zeros(action_dim, dtype=jnp.float32)
+
+        # Critic (2 Q networks with n heads)
+        self.critic = CriticNet(features_qf, n_heads=n_networks)
+        self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
+            jax.random.split(critic_key, 2), obs, action
+        )
+        self.critic_optimizer = optax.adam(learning_rate)
+        self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
+        self.last_idx_mlp_critic = len(features_qf)
+
+        # Actor
+        self.actor = ActorNet(features_pi, action_dim)
+        self.actor_params = self.actor.init(actor_key, obs)
+        self.actor_optimizer = optax.adam(learning_rate)
+        self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
+
+        # Entropy coefficient
+        self.log_ent_coef = jnp.array(np.log(1.0))
+        self.entropy_optimizer = optax.adam(learning_rate)
+        self.entropy_optimizer_state = self.entropy_optimizer.init(self.log_ent_coef)
+        self.target_entropy = -np.float32(action_dim)
+
+        self.gamma = gamma
+        self.update_horizon = update_horizon
+        self.update_to_data = update_to_data
+        self.tau = tau
+
+        self.cumulated_critic_losses = np.zeros(self.n_networks - 1)
+        self.cumulated_critic_variances = np.zeros(self.n_networks - 1)
+
+    def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
+        if step % self.update_to_data != 0:
+            return None
+
+        batch_samples = replay_buffer.sample()
+
+        (
+            self.critic_params,
+            self.actor_params,
+            self.log_ent_coef,
+            self.critic_optimizer_state,
+            self.actor_optimizer_state,
+            self.entropy_optimizer_state,
+            self.cumulated_critic_losses,
+            self.cumulated_critic_variances,
+            losses,
+        ) = self.learn_on_batch(
+            self.critic_params,
+            self.actor_params,
+            self.log_ent_coef,
+            self.critic_optimizer_state,
+            self.actor_optimizer_state,
+            self.entropy_optimizer_state,
+            self.cumulated_critic_losses,
+            self.cumulated_critic_variances,
+            batch_samples,
+            update_key,
+        )
+
+        logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
+        for idx_network in range(self.n_networks - 1):
+            logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
+            logs[f"networks/{idx_network}_critic_variance"] = self.cumulated_critic_variances[idx_network]
+        return logs
+
+    @partial(jax.jit, static_argnames="self")
+    def learn_on_batch(
+        self,
+        critic_params,
+        actor_params,
+        log_ent_coef,
+        critic_opt_state,
+        actor_opt_state,
+        entropy_opt_state,
+        cumulated_critic_losses,
+        cumulated_critic_variances,
+        batch_samples,
+        update_key,
+    ):
+        critic_key, actor_key, policy_critic_key = jax.random.split(update_key, 3)
+
+        # Update critic
+        critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
+        critic_grads, (critic_losses, critic_variances) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
+            critic_params, actor_params, log_ent_coef, batch_samples, critic_keys
+        )
+        critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
+        critic_params = optax.apply_updates(critic_params, critic_updates)
+        critic_loss = critic_losses.mean()
+
+        # Update actor
+        actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
+        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 1, self.n_networks)
+        (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
+            actor_params, critic_params, log_ent_coef, batch_samples, actor_keys, idxs
+        )
+        actor_updates, actor_opt_state = self.actor_optimizer.update(actor_grads, actor_opt_state)
+        actor_params = optax.apply_updates(actor_params, actor_updates)
+
+        # Update entropy coefficient
+        entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
+        entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
+        log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
+
+        critic_params = self.soft_shift_params(critic_params)
+
+        cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
+        cumulated_critic_variances = optax.incremental_update(critic_variances, cumulated_critic_variances, self.tau)
+
+        return (
+            critic_params,
+            actor_params,
+            log_ent_coef,
+            critic_opt_state,
+            actor_opt_state,
+            entropy_opt_state,
+            cumulated_critic_losses,
+            cumulated_critic_variances,
+            (critic_loss, actor_loss, entropy_loss),
+        )
+
+    def entropy_loss(self, log_ent_coef, entropy):
+        return log_ent_coef * (entropy - self.target_entropy)
+
+    def critic_loss_on_batch(self, critic_params, actor_params, log_ent_coef, samples, keys):
+        losses, td_losses, variances = jax.vmap(self.critic_loss, in_axes=(None, None, None, 0, 0))(
+            critic_params, actor_params, log_ent_coef, samples, keys
+        )
+        return losses.mean(axis=0).sum(), (td_losses.mean(axis=0), variances.mean(axis=0))
+
+    def critic_loss(self, critic_params, actor_params, log_ent_coef, sample: ReplayElement, key):
+        next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
+        all_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(
+            critic_params,
+            jnp.stack([sample.state, sample.next_state], axis=0),
+            jnp.stack([sample.action, next_action], axis=0),
+        )
+        q_value = all_q_values_double[:, 0, 1:]
+        next_q = jnp.min(all_q_values_double[:, 1, :-1], axis=0)
+        target = sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
+            next_q - jnp.exp(log_ent_coef) * next_log_prob
+        )
+
+        td_losses = jnp.mean(jnp.square(q_value - target), axis=0)
+        variances = jnp.square(target) - q_value * target
+        return td_losses, td_losses, variances.mean(axis=0)
+
+    def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys, idxs):
+        losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0, 0))(
+            actor_params, critic_params, log_ent_coef, samples, keys, idxs
+        )
+        return losses.mean(), entropies.mean()
+
+    def actor_loss(self, actor_params, critic_params, log_ent_coef, sample: ReplayElement, key, idx):
+        action, log_prob = self.actor.apply(actor_params, sample.state, noise_key=key)
+        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, action)
+        q_value = jnp.min(q_value_double, axis=0)
+        return jnp.exp(log_ent_coef) * log_prob - q_value[idx], -log_prob
+
+    @partial(jax.jit, static_argnames="self")
+    def sample_action(self, state, actor_params, key=None):
+        return self.actor.apply(actor_params, state, noise_key=key)[0]
+
+    @partial(jax.jit, static_argnames="self")
+    def soft_shift_params(self, params):
+        kernel = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"]
+        bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
+
+        updated_kernel = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
+            kernel[..., 1:], kernel[..., :-1], self.tau
+        )
+        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(bias[..., 1:], bias[..., :-1], self.tau)
+
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[..., :-1].set(updated_kernel)
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[..., :-1].set(updated_bias)
+
+        return params
+
+    def get_model(self):
+        return {
+            "critic": self.critic_params,
+            "actor": self.actor_params,
+            "log_ent_coef": self.log_ent_coef,
+        }

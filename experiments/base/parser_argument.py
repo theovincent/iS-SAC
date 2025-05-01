@@ -219,6 +219,18 @@ def add_sharedgisac_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
+def add_sharedisac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
+    add_n_networks(parser)
+
+
+@output_added_arguments
+def add_sharedagisac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
+    add_n_networks(parser)
+
+
+@output_added_arguments
 def add_crowngisac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_n_networks(parser)

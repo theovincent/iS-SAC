@@ -120,7 +120,7 @@ class SharedGISAC:
 
         # Update actor
         actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
-        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 0, self.n_networks)
+        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 1, self.n_networks)
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_keys, idxs
         )
