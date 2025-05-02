@@ -155,7 +155,7 @@ class aGIHLSAC:
 
         # Update actor
         # select random critic for actor update
-        idx = jax.random.randint(policy_critic_key, (), 1, self.n_networks)
+        idx = jax.random.randint(policy_critic_key, (), 0, self.n_networks)
         selected_critic_params = jax.tree.map(lambda x: x[idx], critic_params)
         actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
