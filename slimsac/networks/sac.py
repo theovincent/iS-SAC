@@ -120,10 +120,9 @@ class SAC:
         critic_key, actor_key = jax.random.split(update_key, 2)
 
         # Update critic
-        critic_params = jax.vmap(update_running_stats, in_axes=(0, None))(
-            critic_params, batch_samples.state
-        )  # TODO: unnecessary double computation since rs is shared
-        critic_target_params = copy_running_stats(critic_params, critic_target_params)
+        critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
+        critic_params = jax.vmap(copy_running_stats, in_axes=(0, None))(critic_params, critic_params_0)
+        critic_target_params = copy_running_stats(critic_params_0, critic_target_params)
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         (critic_loss, critic_variance), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys

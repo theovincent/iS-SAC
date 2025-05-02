@@ -97,9 +97,10 @@ def update_running_stats(params: fx.FrozenDict, batch_obs: jnp.ndarray):
 
 
 def copy_running_stats(from_params: fx.FrozenDict, to_params: fx.FrozenDict) -> fx.FrozenDict:
+    updated = to_params.copy()
     for key in _RUNNING_STATS_KEYS:
-        to_params["params"][key] = from_params["params"][key]
-    return to_params
+        updated["params"][key] = from_params["params"][key]
+    return updated
 
 
 def _is_trainable(path, leaf):
