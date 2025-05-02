@@ -5,6 +5,12 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
+from slimsac.networks.architectures.simba import (
+    update_running_stats,
+    SimBaCriticNet,
+    copy_running_stats,
+    build_simba_optimizer,
+)
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -28,12 +34,12 @@ class SAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks)
-        self.critic = CriticNet(features_qf)
+        self.critic = SimBaCriticNet()
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
         self.critic_target_params = self.critic_params.copy()
-        self.critic_optimizer = optax.adam(learning_rate)
+        self.critic_optimizer = build_simba_optimizer(self.critic_params, learning_rate)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
 
         # Actor
@@ -114,6 +120,10 @@ class SAC:
         critic_key, actor_key = jax.random.split(update_key, 2)
 
         # Update critic
+        critic_params = jax.vmap(update_running_stats, in_axes=(0, None))(
+            critic_params, batch_samples.state
+        )  # TODO: unnecessary double computation since rs is shared
+        critic_target_params = copy_running_stats(critic_params, critic_target_params)
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         (critic_loss, critic_variance), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
