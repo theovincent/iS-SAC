@@ -8,6 +8,12 @@ import optax
 from jax import Array
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
+from slimsac.networks.architectures.simba import (
+    update_running_stats,
+    SimBaCriticNet,
+    copy_running_stats,
+    build_simba_optimizer,
+)
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -24,6 +30,9 @@ class HLSAC:
         tau: float,
         features_pi: list,
         features_qf: list,
+        use_simba: bool,
+        simba_num_blocks: int,
+        simba_hidden_dim: int,
         n_bins: int,
         min_value: float,
         max_value: float,
@@ -36,12 +45,17 @@ class HLSAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks with each n_bins output dim)
-        self.critic = CriticNet(features_qf, n_heads=n_bins)
+        if use_simba:
+            self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=n_bins)
+            build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
+        else:
+            self.critic = CriticNet(features_qf, n_heads=n_bins)
+            build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
         self.critic_target_params = self.critic_params.copy()
-        self.critic_optimizer = optax.adam(learning_rate)
+        self.critic_optimizer = build_optimizer(self.critic_params)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
 
         # Actor
@@ -60,6 +74,7 @@ class HLSAC:
         self.update_horizon = update_horizon
         self.update_to_data = update_to_data
         self.tau = tau
+        self.use_simba = use_simba
 
         # Histogram
         self.cumulated_unsupported_prob = 0
@@ -132,6 +147,13 @@ class HLSAC:
     ):
         critic_key, actor_key = jax.random.split(update_key, 2)
 
+        if self.use_simba:
+            # Update RSNorm
+            critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
+            critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
+            critic_target_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(
+                critic_params_0, critic_target_params
+            )
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         (critic_loss, (unsupported_prob, critic_entropy)), critic_grads = jax.value_and_grad(

@@ -7,6 +7,12 @@ import optax
 from jax import Array
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
+from slimsac.networks.architectures.simba import (
+    update_running_stats,
+    SimBaCriticNet,
+    copy_running_stats,
+    build_simba_optimizer,
+)
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -23,6 +29,9 @@ class isHLSAC:
         tau: float,
         features_pi: list,
         features_qf: list,
+        use_simba: bool,
+        simba_num_blocks: int,
+        simba_hidden_dim: int,
         n_networks: int,
         n_bins: int,
         min_value: float,
@@ -37,16 +46,22 @@ class isHLSAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (n x 2 Q networks with each n_bins output dim)
-        self.critic = CriticNet(features_qf, n_heads=n_networks * n_bins)
+        if use_simba:
+            self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=(self.n_networks + 1) * n_bins)
+            self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
+            build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
+        else:
+            self.critic = CriticNet(features_qf, n_heads=(self.n_networks + 1) * n_bins)
+            self.last_idx_mlp_critic = len(features_qf)
+            build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic.apply_fn = lambda params, state, action: (
-            lambda out: out.reshape(*out.shape[:-1], n_networks, self.n_bins)
+            lambda out: out.reshape(*out.shape[:-1], n_networks + 1, self.n_bins)
         )(self.critic.apply(params, state, action))
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
-        self.critic_optimizer = optax.adam(learning_rate)
+        self.critic_optimizer = build_optimizer(self.critic_params)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
-        self.last_idx_mlp_critic = len(features_qf)
 
         # Actor
         self.actor = ActorNet(features_pi, action_dim)
@@ -64,16 +79,17 @@ class isHLSAC:
         self.update_horizon = update_horizon
         self.update_to_data = update_to_data
         self.tau = tau
+        self.use_simba = use_simba
 
         # Histogram
-        self.cumulated_unsupported_probs = np.zeros(self.n_networks - 1)
+        self.cumulated_unsupported_probs = np.zeros(self.n_networks)
         self.support = jnp.linspace(min_value, max_value, self.n_bins + 1, dtype=jnp.float32)
         self.bin_centers = (self.support[:-1] + self.support[1:]) / 2
         self.clip_target = lambda target: jnp.clip(target, min_value, max_value)
         self.sigma = sigma
 
-        self.cumulated_critic_losses = np.zeros(self.n_networks - 1)
-        self.cumulated_critic_entropies = np.zeros(self.n_networks - 1)
+        self.cumulated_critic_losses = np.zeros(self.n_networks)
+        self.cumulated_critic_entropies = np.zeros(self.n_networks)
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
@@ -107,7 +123,7 @@ class isHLSAC:
         )
 
         logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
-        for idx_network in range(self.n_networks - 1):
+        for idx_network in range(self.n_networks):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
             logs[f"networks/{idx_network}_cumulated_unsupported_prob"] = self.cumulated_unsupported_probs[idx_network]
             logs[f"networks/{idx_network}_cumulated_critic_entropy"] = self.cumulated_critic_entropies[idx_network]
@@ -130,6 +146,10 @@ class isHLSAC:
     ):
         critic_key, actor_key, policy_critic_key = jax.random.split(update_key, 3)
 
+        if self.use_simba:
+            # Update RSNorm
+            critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
+            critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         critic_grads, (critic_losses, unsupported_probs, critic_entropies) = jax.grad(
@@ -142,7 +162,7 @@ class isHLSAC:
         # Update actor
         # select random critic for actor update
         actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
-        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 1, self.n_networks)
+        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 0, self.n_networks) + 1
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_keys, idxs
         )

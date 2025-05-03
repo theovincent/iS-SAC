@@ -27,6 +27,9 @@ class isSAC:
         tau: float,
         features_pi: list,
         features_qf: list,
+        use_simba: bool,
+        simba_num_blocks: int,
+        simba_hidden_dim: int,
         n_networks: int,
     ):
         self.key, actor_key, critic_key, ent_key = jax.random.split(key, 4)
@@ -36,13 +39,19 @@ class isSAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks with n heads)
-        self.critic = SimBaCriticNet(n_heads=self.n_networks + 1)  # add one for target
+        if use_simba:
+            self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=self.n_networks + 1)
+            self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
+            build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
+        else:
+            self.critic = CriticNet(features_qf, n_heads=self.n_networks + 1)
+            self.last_idx_mlp_critic = len(features_qf)
+            build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
-        self.critic_optimizer = build_simba_optimizer(self.critic_params, learning_rate)
+        self.critic_optimizer = build_optimizer(self.critic_params)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
-        self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
 
         # Actor
         self.actor = ActorNet(features_pi, action_dim)
@@ -60,6 +69,7 @@ class isSAC:
         self.update_horizon = update_horizon
         self.update_to_data = update_to_data
         self.tau = tau
+        self.use_simba = use_simba
 
         self.cumulated_critic_losses = np.zeros(self.n_networks)
         self.cumulated_critic_variances = np.zeros(self.n_networks)
@@ -115,9 +125,10 @@ class isSAC:
     ):
         critic_key, actor_key, policy_critic_key = jax.random.split(update_key, 3)
 
-        # Update RSNorm
-        critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
-        critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
+        if self.use_simba:
+            # Update RSNorm
+            critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
+            critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         critic_grads, (critic_losses, critic_variances) = jax.grad(self.critic_loss_on_batch, has_aux=True)(

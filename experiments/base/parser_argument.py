@@ -189,32 +189,61 @@ def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
     )
 
 
+def add_simba_parameters(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-us",
+        "--use_simba",
+        help="Whether to use SimBa network architecture for the critic.",
+        action="store_true",
+        default=False,
+    )
+    parser.add_argument(
+        "-snb",
+        "--simba_num_blocks",
+        help="Number of blocks in the SimBa critic network.",
+        type=int,
+        default=2,
+    )
+    parser.add_argument(
+        "-shd",
+        "--simba_hidden_dim",
+        help="Hidden layer dimension of the SimBa critic network.",
+        type=int,
+        default=512,
+    )
+
+
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_simba_parameters(parser)
 
 
 @output_added_arguments
 def add_isac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_simba_parameters(parser)
     add_n_networks(parser)
 
 
 @output_added_arguments
 def add_issac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_simba_parameters(parser)
     add_n_networks(parser)
 
 
 @output_added_arguments
 def add_hlsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_simba_parameters(parser)
     add_histogram_loss_parameters(parser)
 
 
 @output_added_arguments
 def add_ihlsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_simba_parameters(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)
 
@@ -222,5 +251,6 @@ def add_ihlsac_arguments(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_ishlsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
+    add_simba_parameters(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)

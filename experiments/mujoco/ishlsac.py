@@ -35,7 +35,7 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=False,
     )
-    agent = SharedIHLSAC(
+    agent = isHLSAC(
         q_key,
         env.observation_dim,
         env.action_dim,
@@ -46,6 +46,9 @@ def run(argvs=sys.argv[1:]):
         tau=p["tau"],
         features_pi=p["features_pi"],
         features_qf=p["features_qf"],
+        use_simba=p["use_simba"],
+        simba_num_blocks=p["simba_num_blocks"],
+        simba_hidden_dim=p["simba_hidden_dim"],
         n_networks=p["n_networks"],
         n_bins=p["n_bins"],
         min_value=p["min_value"],

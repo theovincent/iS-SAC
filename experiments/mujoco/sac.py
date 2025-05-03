@@ -46,6 +46,9 @@ def run(argvs=sys.argv[1:]):
         tau=p["tau"],
         features_pi=p["features_pi"],
         features_qf=p["features_qf"],
+        use_simba=p["use_simba"],
+        simba_num_blocks=p["simba_num_blocks"],
+        simba_hidden_dim=p["simba_hidden_dim"],
     )
     train(train_key, p, agent, env, eval_env, rb)
 
