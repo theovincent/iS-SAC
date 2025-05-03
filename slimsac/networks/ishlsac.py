@@ -48,11 +48,9 @@ class isHLSAC:
         # Critic (n x 2 Q networks with each n_bins output dim)
         if use_simba:
             self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=(self.n_networks + 1) * n_bins)
-            self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
             build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
         else:
             self.critic = CriticNet(features_qf, n_heads=(self.n_networks + 1) * n_bins)
-            self.last_idx_mlp_critic = len(features_qf)
             build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic.apply_fn = lambda params, state, action: (
             lambda out: out.reshape(*out.shape[:-1], n_networks + 1, self.n_bins)
@@ -62,6 +60,7 @@ class isHLSAC:
         )
         self.critic_optimizer = build_optimizer(self.critic_params)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
+        self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
 
         # Actor
         self.actor = ActorNet(features_pi, action_dim)

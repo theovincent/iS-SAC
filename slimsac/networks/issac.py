@@ -41,17 +41,16 @@ class isSAC:
         # Critic (2 Q networks with n heads)
         if use_simba:
             self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=self.n_networks + 1)
-            self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
             build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
         else:
             self.critic = CriticNet(features_qf, n_heads=self.n_networks + 1)
-            self.last_idx_mlp_critic = len(features_qf)
             build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
         self.critic_optimizer = build_optimizer(self.critic_params)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
+        self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
 
         # Actor
         self.actor = ActorNet(features_pi, action_dim)
