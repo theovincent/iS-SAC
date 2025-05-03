@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import optax
 
 # Keys for RSNorm
-_RUNNING_STATS_KEYS = ("rs_mean", "rs_var", "rs_count")
+_RUNNING_STATS_KEYS = ("rs_state_mean", "rs_state_var", "rs_action_mean", "rs_action_var", "rs_count")
 
 
 # Initializers
@@ -36,60 +36,71 @@ class SimBaCriticNet(nn.Module):
     hidden_dim: int = 512
     num_blocks: int = 2
     eps: float = 1e-8
-    num_q_heads: int = 1
+    n_heads: int = 1
     dtype: Any = jnp.float32
 
     @nn.compact
-    def __call__(self, obs: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
-        obs = jnp.squeeze(obs)
+    def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
+        x = jnp.squeeze(x)
 
-        mean = self.param("rs_mean", lambda _, s: jnp.zeros(s, obs.dtype), (obs.shape[-1],))
-        var = self.param("rs_var", lambda _, s: jnp.ones(s, obs.dtype), (obs.shape[-1],))
-        count = self.param("rs_count", lambda *_: jnp.array(1e-4, obs.dtype))
+        state_mean = self.param("rs_state_mean", lambda _, s: jnp.zeros(s, x.dtype), (x.shape[-1],))
+        state_var = self.param("rs_state_var", lambda _, s: jnp.ones(s, x.dtype), (x.shape[-1],))
+        action_mean = self.param("rs_action_mean", lambda _, a: jnp.zeros(a, action.dtype), (action.shape[-1],))
+        action_var = self.param("rs_action_var", lambda _, a: jnp.ones(a, action.dtype), (action.shape[-1],))
+        count = self.param("rs_count", lambda *_: jnp.array(0.0, dtype=self.dtype))
 
-        normalized_obs = (obs - mean) / jnp.sqrt(var + self.eps)
-        x = jnp.concatenate([normalized_obs, action], -1)
+        normalized_x = (x - state_mean) / jnp.sqrt(state_var + self.eps)
+        normalized_action = (action - action_mean) / jnp.sqrt(action_var + self.eps)
+        x = jnp.concatenate([normalized_x, normalized_action], -1)
 
         x = nn.Dense(self.hidden_dim, kernel_init=orthogonal_init(1.0), dtype=self.dtype)(x)
         for _ in range(self.num_blocks):
             x = ResidualBlock(self.hidden_dim, dtype=self.dtype)(x)
 
         x = nn.LayerNorm(dtype=self.dtype)(x)
-        return nn.Dense(self.num_q_heads, kernel_init=orthogonal_init(1.0), dtype=self.dtype)(x)
+        return nn.Dense(self.n_heads, kernel_init=orthogonal_init(1.0), dtype=self.dtype)(x)
 
 
-def update_running_stats(params: fx.FrozenDict, batch_obs: jnp.ndarray):
+def update_running_stats(params: fx.FrozenDict, batch_states: jnp.ndarray, batch_actions: jnp.ndarray):
     """Update RSNorm using Welford's algorithm."""
     stats = params["params"]
-    batch_obs = jnp.squeeze(batch_obs)
+    batch_states = jnp.squeeze(batch_states)
 
-    # Compute batch mean and variance
-    batch_mean = jnp.mean(batch_obs, 0)
-    batch_var = jnp.var(batch_obs, 0)
-    n = batch_obs.shape[0]  # batch size
+    def welford(mean, var, count, batch):
+        # Compute batch mean and variance
+        batch_mean = jnp.mean(batch, 0)
+        batch_var = jnp.var(batch, 0)
+        n = batch.shape[0]  # batch size
 
-    # Current (stored) running stats
-    mu, var, count = stats["rs_mean"], stats["rs_var"], stats["rs_count"]
+        # Difference between batch mean and current running mean
+        delta = batch_mean - mean
+        new_count = count + n
 
-    # Difference between batch mean and current running mean
-    delta = batch_mean - mu
-    total_count = count + n
+        # Update running mean (incremental average)
+        new_mean = mean + delta * n / new_count
 
-    # Update running mean (incremental average)
-    new_mu = mu + delta * n / total_count
+        # Update running variance using Welford's algorithm
+        m_a = var * count  # scaled existing variance
+        m_b = batch_var * n  # scaled new variance
+        m2 = m_a + m_b + delta**2 * count * n / new_count  # combined second moment
+        new_var = m2 / new_count
 
-    # Update running variance using Welford's algorithm
-    m_a = var * count  # scaled existing variance
-    m_b = batch_var * n  # scaled new variance
-    m2 = m_a + m_b + delta**2 * count * n / total_count  # combined second moment
-    new_var = m2 / total_count
+        return new_mean, new_var, new_count
 
+    new_state_mean, new_state_var, _ = welford(
+        stats["rs_state_mean"], stats["rs_state_var"], stats["rs_count"], batch_states
+    )
+    new_action_mean, new_action_var, new_count = welford(
+        stats["rs_action_mean"], stats["rs_action_var"], stats["rs_count"], batch_actions
+    )
     # Store updated stats
     stats.update(
         {
-            "rs_mean": new_mu,
-            "rs_var": new_var,
-            "rs_count": total_count,
+            "rs_state_mean": new_state_mean,
+            "rs_state_var": new_state_var,
+            "rs_action_mean": new_action_mean,
+            "rs_action_var": new_action_var,
+            "rs_count": new_count,
         }
     )
 

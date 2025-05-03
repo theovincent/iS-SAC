@@ -120,7 +120,9 @@ class SAC:
         critic_key, actor_key = jax.random.split(update_key, 2)
 
         # Update critic
-        critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
+        critic_params_0 = update_running_stats(
+            jax.tree.map(lambda x: x[0], critic_params), batch_samples.state, batch_samples.action
+        )
         critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
         critic_target_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_target_params)
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
