@@ -8,7 +8,7 @@ from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
-class SharedISAC:
+class isSAC:
     def __init__(
         self,
         key: jax.random.PRNGKey,

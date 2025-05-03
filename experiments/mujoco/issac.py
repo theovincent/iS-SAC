@@ -9,7 +9,7 @@ import jax
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
 from slimsac.environments.mujoco import Mujoco
-from slimsac.networks.sharedisac import SharedISAC
+from slimsac.networks.issac import isSAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
@@ -35,7 +35,7 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=False,
     )
-    agent = SharedISAC(
+    agent = isSAC(
         q_key,
         env.observation_dim,
         env.action_dim,
