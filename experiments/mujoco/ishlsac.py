@@ -9,7 +9,7 @@ import jax
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
 from slimsac.environments.mujoco import Mujoco
-from slimsac.networks.gisac import GISAC
+from slimsac.networks.ishlsac import isHLSAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
@@ -35,7 +35,7 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=False,
     )
-    agent = GISAC(
+    agent = SharedIHLSAC(
         q_key,
         env.observation_dim,
         env.action_dim,
@@ -47,6 +47,10 @@ def run(argvs=sys.argv[1:]):
         features_pi=p["features_pi"],
         features_qf=p["features_qf"],
         n_networks=p["n_networks"],
+        n_bins=p["n_bins"],
+        min_value=p["min_value"],
+        max_value=p["max_value"],
+        sigma=p["sigma"],
     )
     train(train_key, p, agent, env, eval_env, rb)
 
