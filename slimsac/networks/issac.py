@@ -5,6 +5,12 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
+from slimsac.networks.architectures.simba import (
+    update_running_stats,
+    SimBaCriticNet,
+    copy_running_stats,
+    build_simba_optimizer,
+)
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -30,13 +36,13 @@ class isSAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks with n heads)
-        self.critic = CriticNet(features_qf, n_heads=n_networks)
+        self.critic = SimBaCriticNet(n_heads=self.n_networks + 1)  # add one for target
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
-        self.critic_optimizer = optax.adam(learning_rate)
+        self.critic_optimizer = build_simba_optimizer(self.critic_params, learning_rate)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
-        self.last_idx_mlp_critic = len(features_qf)
+        self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
 
         # Actor
         self.actor = ActorNet(features_pi, action_dim)
@@ -55,8 +61,8 @@ class isSAC:
         self.update_to_data = update_to_data
         self.tau = tau
 
-        self.cumulated_critic_losses = np.zeros(self.n_networks - 1)
-        self.cumulated_critic_variances = np.zeros(self.n_networks - 1)
+        self.cumulated_critic_losses = np.zeros(self.n_networks)
+        self.cumulated_critic_variances = np.zeros(self.n_networks)
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
@@ -88,7 +94,7 @@ class isSAC:
         )
 
         logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
-        for idx_network in range(self.n_networks - 1):
+        for idx_network in range(self.n_networks):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
             logs[f"networks/{idx_network}_critic_variance"] = self.cumulated_critic_variances[idx_network]
         return logs
@@ -109,6 +115,9 @@ class isSAC:
     ):
         critic_key, actor_key, policy_critic_key = jax.random.split(update_key, 3)
 
+        # Update RSNorm
+        critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
+        critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
         # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         critic_grads, (critic_losses, critic_variances) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
@@ -120,7 +129,7 @@ class isSAC:
 
         # Update actor
         actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
-        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 1, self.n_networks)
+        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 0, self.n_networks) + 1
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_keys, idxs
         )

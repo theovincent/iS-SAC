@@ -79,9 +79,8 @@ def update_running_stats(params: fx.FrozenDict, batch_states: jnp.ndarray):
     # Update running variance using Welford's algorithm
     m_a = var * count  # scaled existing variance
     m_b = batch_var * batch_count  # scaled new variance
-    m2 = m_a + m_b + delta ** 2 * count * batch_count / tot_count  # combined second moment
+    m2 = m_a + m_b + delta**2 * count * batch_count / tot_count  # combined second moment
     new_var = m2 / tot_count
-
 
     # Store updated stats
     stats.update(

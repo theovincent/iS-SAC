@@ -119,10 +119,11 @@ class SAC:
     ):
         critic_key, actor_key = jax.random.split(update_key, 2)
 
-        # Update critic
+        # Update RSNorm
         critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
         critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
         critic_target_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_target_params)
+        # Update critic
         critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
         (critic_loss, critic_variance), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
