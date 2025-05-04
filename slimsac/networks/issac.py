@@ -190,7 +190,7 @@ class isSAC:
         entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
-        # critic_params = self.soft_shift_params(critic_params)
+        critic_params = self.soft_shift_params(critic_params)
 
         cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
         cumulated_critic_variances = optax.incremental_update(critic_variances, cumulated_critic_variances, self.tau)
@@ -234,7 +234,7 @@ class isSAC:
 
         td_losses = jnp.mean(jnp.square(q_value - target), axis=0)
         variances = jnp.square(target) - q_value * target
-        return td_losses, td_losses, variances.mean(axis=0), all_q_values_double[:, 0, :]
+        return td_losses, td_losses, variances.mean(axis=0), all_q_values_double[:, 0, 0]
 
     def target_loss_on_batch(self, critic_params, samples, q_values):
         losses = jax.vmap(self.target_loss, in_axes=(None, 0, 0))(critic_params, samples, q_values)
@@ -242,7 +242,7 @@ class isSAC:
 
     def target_loss(self, critic_params, sample: ReplayElement, q_value):
         new_q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
-        l2_loss = jnp.square((1 - self.tau) * (q_value - new_q_value))[..., :-1]
+        l2_loss = jnp.square(new_q_value[:, 0] - q_value)
         return l2_loss.mean(axis=0)
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys, idxs):
