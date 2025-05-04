@@ -3,6 +3,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
+from jax import tree_util
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.networks.architectures.simba import (
@@ -15,15 +16,14 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
 def make_target_head_mask(params, last_idx):
-    mask = {}
-    for name, sub in params["params"].items():
-        msub = {}
-        for leaf_name, arr in sub.items():
-            m = jnp.zeros_like(arr, dtype=bool)
-            if name == f"Dense_{last_idx}" and leaf_name in ("kernel", "bias"):
-                m = m.at[..., 0].set(True)
-            msub[leaf_name] = m
-        mask[name] = msub
+    def mask_fn(path, x):
+        if len(path) >= 2 and path[-2] == f"Dense_{last_idx}" and path[-1] in ("kernel", "bias"):
+            m = jnp.zeros_like(x, dtype=bool)
+            return m.at[..., 0].set(True)
+        else:
+            return jnp.zeros_like(x, dtype=bool)
+
+    mask = tree_util.tree_map_with_path(mask_fn, params["params"])
     return {"params": mask}
 
 
