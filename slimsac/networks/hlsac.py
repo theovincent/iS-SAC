@@ -38,7 +38,7 @@ class HLSAC:
         max_value: float,
         sigma: float,
     ):
-        self.key, actor_key, critic_key, ent_key = jax.random.split(key, 4)
+        self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.n_bins = n_bins
 
         obs = jnp.zeros(observation_dim, dtype=jnp.float32)

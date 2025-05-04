@@ -31,7 +31,7 @@ class SAC:
         simba_num_blocks: int,
         simba_hidden_dim: int,
     ):
-        self.key, actor_key, critic_key, ent_key = jax.random.split(key, 4)
+        self.key, actor_key, critic_key = jax.random.split(key, 3)
 
         obs = jnp.zeros(observation_dim, dtype=jnp.float32)
         action = jnp.zeros(action_dim, dtype=jnp.float32)

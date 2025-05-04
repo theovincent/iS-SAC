@@ -52,7 +52,7 @@ class iHLSAC:
         max_value: float,
         sigma: float,
     ):
-        self.key, actor_key, critic_key, ent_key = jax.random.split(key, 4)
+        self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.n_networks = n_networks
         self.n_bins = n_bins
 
