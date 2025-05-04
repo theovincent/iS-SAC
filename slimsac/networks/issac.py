@@ -17,14 +17,15 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 def make_target_head_mask(params, last_idx):
     def mask_fn(path, x):
-        if len(path) >= 2 and path[-2] == f"Dense_{last_idx}" and path[-1] in ("kernel", "bias"):
+        if len(path) >= 2 and path[-2].key == f"Dense_{last_idx}":
             m = jnp.zeros_like(x, dtype=bool)
-            return m.at[..., 0].set(True)
+            idx = [slice(None)] * (x.ndim - 1) + [0]
+            return m.at[tuple(idx)].set(True)
         else:
             return jnp.zeros_like(x, dtype=bool)
 
-    mask = tree_util.tree_map_with_path(mask_fn, params["params"])
-    return {"params": mask}
+    masked = tree_util.tree_map_with_path(mask_fn, params["params"])
+    return {"params": masked}
 
 
 class isSAC:
