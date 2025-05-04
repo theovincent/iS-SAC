@@ -43,11 +43,11 @@ class SimBaCriticNet(nn.Module):
     def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
         x = jnp.squeeze(x)
 
-        state_mean = self.param("rs_mean", lambda _, s: jnp.zeros(s, x.dtype), (x.shape[-1],))
-        state_var = self.param("rs_var", lambda _, s: jnp.ones(s, x.dtype), (x.shape[-1],))
+        mean = self.param("rs_mean", lambda _, s: jnp.zeros(s, x.dtype), (x.shape[-1],))
+        var = self.param("rs_var", lambda _, s: jnp.ones(s, x.dtype), (x.shape[-1],))
         count = self.param("rs_count", lambda *_: jnp.array(0.0, dtype=self.dtype))
 
-        normalized_x = (x - state_mean) / jnp.sqrt(state_var + self.eps)
+        normalized_x = (x - mean) / jnp.sqrt(var + self.eps)
         x = jnp.concatenate([normalized_x, action], -1)
 
         x = nn.Dense(self.hidden_dim, kernel_init=orthogonal_init(1.0), dtype=self.dtype)(x)

@@ -190,11 +190,11 @@ class isSAC:
             next_q - jnp.exp(log_ent_coef) * next_log_prob
         )
 
-        target = jax.lax.stop_gradient(target)
+        target_constant = jax.lax.stop_gradient(target)
 
-        td_losses = jnp.mean(jnp.square(q_value - target), axis=0)
-        variances = jnp.square(target) - q_value * target
-        return td_losses, td_losses, variances.mean(axis=0)
+        td_losses = jnp.mean(jnp.square(q_value - target_constant), axis=0)
+        variances = jnp.square(target_constant) - q_value * target_constant
+        return td_losses + jnp.square(target - target_constant), td_losses, variances.mean(axis=0)
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys, idxs):
         losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0, 0))(
