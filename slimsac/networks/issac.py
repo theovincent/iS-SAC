@@ -187,7 +187,7 @@ class isSAC:
         new_next_q = jnp.min(q_values_double[:, :-1], axis=0)
         old_target = reward * (next_q - log)
         new_target = reward * (new_next_q - log)
-        return jnp.square(new_target - old_target)
+        return jnp.abs((new_target - old_target)/old_target)
 
     def entropy_loss(self, log_ent_coef, entropy):
         return log_ent_coef * (entropy - self.target_entropy)
