@@ -48,7 +48,9 @@ class isHLSAC:
 
         # Critic (n x 2 Q networks with each n_bins output dim)
         if use_simba:
-            self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=(self.n_networks + 1) * n_bins, layer_norm=layer_norm)
+            self.critic = SimBaCriticNet(
+                simba_hidden_dim, simba_num_blocks, n_heads=(self.n_networks + 1) * n_bins, layer_norm=layer_norm
+            )
             build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
         else:
             self.critic = CriticNet(features_qf, n_heads=(self.n_networks + 1) * n_bins, layer_norm=layer_norm)
