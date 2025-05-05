@@ -37,6 +37,7 @@ class SimBaCriticNet(nn.Module):
     num_blocks: int = 2
     eps: float = 1e-8
     n_heads: int = 1
+    layer_norm: bool = False
     dtype: Any = jnp.float32
 
     @nn.compact

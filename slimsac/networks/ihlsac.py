@@ -43,6 +43,7 @@ class iHLSAC:
         tau: float,
         features_pi: list,
         features_qf: list,
+        layer_norm: bool,
         use_simba: bool,
         simba_num_blocks: int,
         simba_hidden_dim: int,
@@ -61,10 +62,10 @@ class iHLSAC:
 
         # Critic (n x 2 Q networks with each n_bins output dim)
         if use_simba:
-            self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=n_bins)
+            self.critic = SimBaCriticNet(simba_hidden_dim, simba_num_blocks, n_heads=n_bins, layer_norm=layer_norm)
             build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
         else:
-            self.critic = CriticNet(features_qf, n_heads=n_bins)
+            self.critic = CriticNet(features_qf, n_heads=n_bins, layer_norm=layer_norm)
             build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic_params = jax.vmap(jax.vmap(self.critic.init, in_axes=(0, None, None)), in_axes=(0, None, None))(
             jax.random.split(critic_key, self.n_networks * 2).reshape(self.n_networks, 2, 2), obs, action
