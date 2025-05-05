@@ -232,7 +232,7 @@ class ExpisSAC:
             critic_target_params, sample.next_state, next_action
         )
         frozen_target = sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
-            jnp.min(frozen_next_q_value[:, :-1], axis=0) - jnp.exp(log_ent_coef) * next_log_prob
+            jnp.min(frozen_next_q_value[:, 1:], axis=0) - jnp.exp(log_ent_coef) * next_log_prob
         )
         target_change = jnp.abs((target - frozen_target) / (frozen_target + 1e-9))
         features_change = jnp.linalg.norm((last_features[:, 1, :] - frozen_last_features)) / (
