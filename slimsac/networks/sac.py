@@ -157,8 +157,6 @@ class SAC:
         )(critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_key)
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
-        if self.critic.batch_norm:
-            critic_params["batch_stats"] = batch_stats["batch_stats"]
 
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
@@ -174,6 +172,9 @@ class SAC:
 
         # Update critic target
         critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
+        if self.critic.batch_norm:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
+            critic_target_params["batch_stats"] = batch_stats["batch_stats"]
 
         cumulated_critic_loss = optax.incremental_update(critic_loss, cumulated_critic_loss, self.tau)
         cumulated_critic_variance = optax.incremental_update(critic_variance, cumulated_critic_variance, self.tau)

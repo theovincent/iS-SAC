@@ -76,6 +76,11 @@ class iSAC:
         self.critic_target_params = extract_first_params(self.critic_params.copy())
         self.critic_optimizer = build_optimizer(self.critic_params)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
+        self.critic_apply = lambda *args, **kwargs: (
+            self.critic.apply(*args, mutable=["batch_stats"], **kwargs)
+            if batch_norm
+            else (self.critic.apply(*args, **kwargs), None)
+        )
 
         # Actor
         self.actor = ActorNet(features_pi, action_dim)
@@ -162,10 +167,9 @@ class iSAC:
                 critic_params_0, critic_target_params
             )
         # Update critic
-        critic_keys = jax.random.split(critic_key, batch_samples.action.shape[0])
-        critic_grads, (critic_losses, critic_variances) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
-            critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_keys
-        )
+        critic_grads, (critic_losses, critic_variances, batch_stats) = jax.grad(
+            self.critic_loss_on_batch, has_aux=True
+        )(critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_key)
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
         critic_loss = critic_losses.mean()
@@ -174,9 +178,8 @@ class iSAC:
         # select random critic for actor update
         idx = jax.random.randint(policy_critic_key, (), 0, self.n_networks)
         selected_critic_params = jax.tree.map(lambda x: x[idx], critic_params)
-        actor_keys = jax.random.split(actor_key, batch_samples.action.shape[0])
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
-            actor_params, selected_critic_params, log_ent_coef, batch_samples, actor_keys
+            actor_params, selected_critic_params, log_ent_coef, batch_samples, actor_key
         )
         actor_updates, actor_opt_state = self.actor_optimizer.update(actor_grads, actor_opt_state)
         actor_params = optax.apply_updates(actor_params, actor_updates)
@@ -190,6 +193,9 @@ class iSAC:
         critic_target_params = optax.incremental_update(
             extract_first_params(critic_params), critic_target_params, self.tau
         )
+        if self.critic.batch_norm:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
+            critic_target_params["batch_stats"] = extract_first_params(critic_params)["batch_stats"]
 
         cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
         cumulated_critic_variances = optax.incremental_update(critic_variances, cumulated_critic_variances, self.tau)
@@ -212,39 +218,40 @@ class iSAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, keys):
         full_target_params = build_target(critic_params, critic_target_params)
-        losses, td_losses, variances = jax.vmap(
-            jax.vmap(self.critic_loss, in_axes=(None, None, None, None, 0, 0)), in_axes=(0, 0, None, None, None, None)
-        )(critic_params, full_target_params, actor_params, log_ent_coef, samples, keys)
-        return losses.mean(axis=1).sum(axis=0), (td_losses.mean(axis=1), variances.mean(axis=1))
+        losses, td_losses, variances, batch_stats = jax.vmap(self.critic_loss, in_axes=(0, 0, None, None, None, None))(
+            critic_params, full_target_params, actor_params, log_ent_coef, samples, keys
+        )
+        return losses.sum(), (td_losses, variances, batch_stats)
 
-    def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, sample: ReplayElement, key):
-        next_action, next_log_prob = self.actor.apply(actor_params, sample.next_state, noise_key=key)
-        next_q_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(
-            critic_target_params, sample.next_state, next_action
+    def critic_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples: ReplayElement, key):
+        next_action, next_log_prob = self.actor.apply(actor_params, samples.next_state, noise_key=key)
+        next_q_double, _ = jax.vmap(self.critic_apply, in_axes=(0, None, None, None))(
+            critic_target_params, samples.next_state, next_action, True
         )
         next_q = jnp.min(next_q_double, axis=0)
-        target = sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
-            next_q - jnp.exp(log_ent_coef) * next_log_prob
+        target = samples.reward[:, None] + (1 - samples.is_terminal[:, None]) * (self.gamma**self.update_horizon) * (
+            next_q - jnp.exp(log_ent_coef) * next_log_prob[:, None]
         )
-        q_value = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, sample.action)
+        q_value, batch_stats = jax.vmap(self.critic_apply, in_axes=(0, None, None))(
+            critic_params, samples.state, samples.action
+        )
 
         target = jax.lax.stop_gradient(target)
 
         td_loss = jnp.square(q_value - target).mean()
         variance = jnp.square(target) - q_value * target
-        return td_loss, td_loss, variance.mean()
+        return td_loss, td_loss, variance.mean(), batch_stats
 
-    def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, keys):
-        losses, entropies = jax.vmap(self.actor_loss, in_axes=(None, None, None, 0, 0))(
-            actor_params, critic_params, log_ent_coef, samples, keys
+    def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
+        action, log_prob = self.actor.apply(actor_params, samples.state, noise_key=key)
+        q_value_double, _ = jax.vmap(self.critic_apply, in_axes=(0, None, None, None))(
+            critic_params, samples.state, action, True
         )
-        return losses.mean(), entropies.mean()
-
-    def actor_loss(self, actor_params, critic_params, log_ent_coef, sample: ReplayElement, key):
-        action, log_prob = self.actor.apply(actor_params, sample.state, noise_key=key)
-        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None))(critic_params, sample.state, action)
         q_value = jnp.min(q_value_double, axis=0)
-        return jnp.exp(log_ent_coef) * log_prob - q_value, -log_prob
+
+        losses = jnp.exp(log_ent_coef) * log_prob[:, None] - q_value
+        entropies = -log_prob
+        return losses.mean(), entropies.mean()
 
     @partial(jax.jit, static_argnames="self")
     def sample_action(self, state, actor_params, key=None):

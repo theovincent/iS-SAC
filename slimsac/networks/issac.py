@@ -155,8 +155,6 @@ class isSAC:
         )(critic_params, actor_params, log_ent_coef, batch_samples, critic_key)
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
-        if self.critic.batch_norm:
-            critic_params["batch_stats"] = batch_stats["batch_stats"]
         critic_loss = critic_losses.mean()
 
         # Update actor
@@ -173,6 +171,8 @@ class isSAC:
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         critic_params = self.soft_shift_params(critic_params)
+        if self.critic.batch_norm:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
 
         cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
         cumulated_critic_variances = optax.incremental_update(critic_variances, cumulated_critic_variances, self.tau)
