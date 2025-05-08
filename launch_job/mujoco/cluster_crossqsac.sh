@@ -3,21 +3,10 @@
 source launch_job/parse_arguments.sh
 parse_arguments $@
 
-if ! tmux has-session -t slimsac; then
-    tmux new-session -d -s slimsac
-    echo "Created new tmux session - slimsac"
-fi
+echo "launch train $ALGO_NAME"
 
-tmux send-keys -t slimsac "cd $(pwd)" ENTER
-tmux send-keys -t slimsac "source env/bin/activate" ENTER
-FRACTION_GPU=$(echo "scale=2 ; 1 / ($LAST_SEED - $FIRST_SEED + 1)" | bc)
-tmux send-keys -t slimsac "export XLA_PYTHON_CLIENT_MEM_FRACTION=$FRACTION_GPU" ENTER
-
-
-echo "launch train $ALGO_NAME local"
-for (( seed=$FIRST_SEED; seed<=$LAST_SEED; seed++ ))
-do
-    tmux send-keys -t slimsac\
-    "python3 experiments/$ENV_NAME/$ALGO_NAME.py --experiment_name $EXPERIMENT_NAME --seed $seed $ARGS >> experiments/$ENV_NAME/logs/$EXPERIMENT_NAME/$ALGO_NAME/seed_$seed.out 2>&1 &" ENTER
-done
-tmux send-keys -t slimsac "wait" ENTER
+sbatch --job-name $EXPERIMENT_NAME-$ALGO_NAME --array=$FIRST_SEED-$LAST_SEED --cpus-per-task=4 \
+    --time=24:00:00 --gres=gpu:1 --partition a40,a100 \
+    --output=experiments/$ENV_NAME/logs/$EXPERIMENT_NAME/$ALGO_NAME/train_$((N_PARALLEL_SEEDS * (FIRST_SEED - 1) + 1))-$((N_PARALLEL_SEEDS * LAST_SEED)).out \
+    launch_job/$ENV_NAME/train.sh --algo_name $ALGO_NAME --env_name $ENV_NAME --experiment_name $EXPERIMENT_NAME \
+    $ARGS --n_parallel_seeds $N_PARALLEL_SEEDS
