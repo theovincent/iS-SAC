@@ -202,9 +202,9 @@ class isSAC:
         )
         next_q = jnp.min(all_q_values_double[:, batch_size:, 1:], axis=0)
         q_value = all_q_values_double[:, :batch_size, :-1]
-        target = samples.reward[:, None] + (1 - samples.is_terminal[:, None]) * (self.gamma**self.update_horizon) * (
-            next_q - jnp.exp(log_ent_coef) * next_log_prob[:, None]
-        )
+        target = samples.reward[..., None] + (1 - samples.is_terminal[..., None]) * (
+            self.gamma**self.update_horizon
+        ) * (next_q - jnp.exp(log_ent_coef) * next_log_prob[..., None])
 
         target = jax.lax.stop_gradient(target)
 

@@ -201,9 +201,9 @@ class SAC:
             critic_target_params, samples.next_state, next_action, True
         )
         next_q = jnp.min(next_q_double, axis=0)
-        target = samples.reward[:, None] + (1 - samples.is_terminal[:, None]) * (self.gamma**self.update_horizon) * (
-            next_q - jnp.exp(log_ent_coef) * next_log_prob[:, None]
-        )
+        target = samples.reward[..., None] + (1 - samples.is_terminal[..., None]) * (
+            self.gamma**self.update_horizon
+        ) * (next_q - jnp.exp(log_ent_coef) * next_log_prob[..., None])
         q_value, batch_stats = jax.vmap(self.critic_apply, in_axes=(0, None, None))(
             critic_params, samples.state, samples.action
         )
@@ -220,7 +220,7 @@ class SAC:
         )
         q_value = jnp.min(q_value_double, axis=0)
 
-        losses = jnp.exp(log_ent_coef) * log_prob[:, None] - q_value
+        losses = jnp.exp(log_ent_coef) * log_prob[..., None] - q_value
         entropies = -log_prob
         return losses.mean(), entropies.mean()
 

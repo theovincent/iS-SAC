@@ -11,7 +11,7 @@ class CriticNet(nn.Module):
     features: Sequence[int]
     n_heads: int = 1
     layer_norm: bool = False
-    batch_norm: bool = True
+    batch_norm: bool = False
     batch_norm_mode: str = "bn"
 
     @nn.compact

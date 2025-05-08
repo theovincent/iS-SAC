@@ -194,9 +194,9 @@ class CrossQSAC:
         )
         next_q = jnp.min(all_q_values_double[:, batch_size:, :], axis=0)
         q_value = all_q_values_double[:, :batch_size, :]
-        target = samples.reward[:, None] + (1 - samples.is_terminal[:, None]) * (self.gamma**self.update_horizon) * (
-            next_q - jnp.exp(log_ent_coef) * next_log_prob[:, None]
-        )
+        target = samples.reward[..., None] + (1 - samples.is_terminal[..., None]) * (
+            self.gamma**self.update_horizon
+        ) * (next_q - jnp.exp(log_ent_coef) * next_log_prob[..., None])
 
         td_losses = jnp.square(q_value - target)
         variances = jnp.square(target) - q_value * target
@@ -210,7 +210,7 @@ class CrossQSAC:
         )
         q_value = jnp.min(q_value_double, axis=0)
 
-        losses = jnp.exp(log_ent_coef) * log_prob[:, None] - q_value
+        losses = jnp.exp(log_ent_coef) * log_prob[..., None] - q_value
         entropies = -log_prob
         return losses.mean(), entropies.mean()
 
