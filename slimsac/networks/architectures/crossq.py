@@ -86,19 +86,19 @@ class BatchRenorm(Module):
             "batch_stats",
             "r_max",
             lambda s: s,
-            3,
+            3.0,
         )
         d_max = self.variable(
             "batch_stats",
             "d_max",
             lambda s: s,
-            5,
+            5.0,
         )
         steps = self.variable(
             "batch_stats",
             "steps",
             lambda s: s,
-            0,
+            0.0,
         )
 
         if use_running_average:
