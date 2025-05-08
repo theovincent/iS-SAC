@@ -148,6 +148,23 @@ def add_layer_norm(parser: argparse.ArgumentParser):
     )
 
 
+def add_batch_norm(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-bn",
+        "--batch_norm",
+        help="Flag to add batch norm.",
+        default=False,
+        action="store_true",
+    )
+    parser.add_argument(
+        "-bnm",
+        "--batch_norm_mode",
+        help="Batch normalization mode.",
+        type=str,
+        default="bn",
+    )
+
+
 def add_n_networks(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-nn",
@@ -227,6 +244,7 @@ def add_simba_parameters(parser: argparse.ArgumentParser):
 def add_sac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
+    add_batch_norm(parser)
     add_simba_parameters(parser)
 
 
@@ -234,6 +252,7 @@ def add_sac_arguments(parser: argparse.ArgumentParser):
 def add_isac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
+    add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_networks(parser)
 
@@ -242,22 +261,24 @@ def add_isac_arguments(parser: argparse.ArgumentParser):
 def add_issac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
+    add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_networks(parser)
 
 
 @output_added_arguments
-def add_expissac_arguments(parser: argparse.ArgumentParser):
+def add_crossqsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
+    add_batch_norm(parser)
     add_simba_parameters(parser)
-    add_n_networks(parser)
 
 
 @output_added_arguments
 def add_hlsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
+    add_batch_norm(parser)
     add_simba_parameters(parser)
     add_histogram_loss_parameters(parser)
 
@@ -266,6 +287,7 @@ def add_hlsac_arguments(parser: argparse.ArgumentParser):
 def add_ihlsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
+    add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)
@@ -275,6 +297,7 @@ def add_ihlsac_arguments(parser: argparse.ArgumentParser):
 def add_ishlsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
+    add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_networks(parser)
     add_histogram_loss_parameters(parser)

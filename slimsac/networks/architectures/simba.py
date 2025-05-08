@@ -6,6 +6,8 @@ import jax
 import jax.numpy as jnp
 import optax
 
+from slimsac.networks.architectures.crossq import BatchRenorm
+
 # Keys for RSNorm
 _RUNNING_STATS_KEYS = ("rs_mean", "rs_var", "rs_count")
 
@@ -38,10 +40,19 @@ class SimBaCriticNet(nn.Module):
     eps: float = 1e-8
     n_heads: int = 1
     layer_norm: bool = False
+    batch_norm: bool = False
+    batch_norm_mode: str = "bn"
     dtype: Any = jnp.float32
 
     @nn.compact
-    def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
+    def __call__(self, x: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
+        if "bn" in self.batch_norm_mode:
+            BN = nn.BatchNorm
+        elif "brn" in self.batch_norm_mode:
+            BN = BatchRenorm
+        else:
+            raise NotImplementedError
+
         x = jnp.squeeze(x)
 
         mean = self.param("rs_mean", lambda _, s: jnp.zeros(s, x.dtype), (x.shape[-1],))
@@ -51,11 +62,18 @@ class SimBaCriticNet(nn.Module):
         normalized_x = (x - mean) / jnp.sqrt(var + self.eps)
         x = jnp.concatenate([normalized_x, action], -1)
 
+        if self.batch_norm:
+            x = BN(use_running_average=use_running_average)(x)
+
         x = nn.Dense(self.hidden_dim, kernel_init=orthogonal_init(1.0), dtype=self.dtype)(x)
         for _ in range(self.num_blocks):
             x = ResidualBlock(self.hidden_dim, dtype=self.dtype)(x)
 
         x = nn.LayerNorm(dtype=self.dtype)(x)
+
+        if self.batch_norm:
+            x = BN(use_running_average=use_running_average)(x)
+
         return nn.Dense(self.n_heads, kernel_init=orthogonal_init(1.0), dtype=self.dtype)(x)
 
 

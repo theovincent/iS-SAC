@@ -28,6 +28,8 @@ class isSAC:
         features_pi: list,
         features_qf: list,
         layer_norm: bool,
+        batch_norm: bool,
+        batch_norm_mode: str,
         use_simba: bool,
         simba_num_blocks: int,
         simba_hidden_dim: int,
@@ -42,11 +44,22 @@ class isSAC:
         # Critic (2 Q networks with n heads)
         if use_simba:
             self.critic = SimBaCriticNet(
-                simba_hidden_dim, simba_num_blocks, n_heads=self.n_networks + 1, layer_norm=layer_norm
+                simba_hidden_dim,
+                simba_num_blocks,
+                n_heads=self.n_networks + 1,
+                layer_norm=layer_norm,
+                batch_norm=batch_norm,
+                batch_norm_mode=batch_norm_mode,
             )
             build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
         else:
-            self.critic = CriticNet(features_qf, n_heads=self.n_networks + 1, layer_norm=layer_norm)
+            self.critic = CriticNet(
+                features_qf,
+                n_heads=self.n_networks + 1,
+                layer_norm=layer_norm,
+                batch_norm=batch_norm,
+                batch_norm_mode=batch_norm_mode,
+            )
             build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action

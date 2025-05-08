@@ -4,21 +4,40 @@ import flax.linen as nn
 import jax.numpy as jnp
 import jax
 
+from slimsac.networks.architectures.crossq import BatchRenorm
+
 
 class CriticNet(nn.Module):
     features: Sequence[int]
     n_heads: int = 1
     layer_norm: bool = False
+    batch_norm: bool = True
+    batch_norm_mode: str = "bn"
 
     @nn.compact
-    def __call__(self, x: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
+    def __call__(self, x: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
+        if "bn" in self.batch_norm_mode:
+            BN = nn.BatchNorm
+        elif "brn" in self.batch_norm_mode:
+            BN = BatchRenorm
+        else:
+            raise NotImplementedError
+
         x = jnp.squeeze(x)
         x = jnp.concatenate([x, action], -1)
+
+        if self.batch_norm:
+            x = BN(use_running_average=use_running_average)(x)
+
         for n_units in self.features:
             x = nn.Dense(n_units)(x)
             if self.layer_norm:
                 x = nn.LayerNorm()(x)
             x = nn.relu(x)
+
+            if self.batch_norm:
+                x = BN(use_running_average=use_running_average)(x)
+
         x = nn.Dense(self.n_heads)(x)
         return x
 
