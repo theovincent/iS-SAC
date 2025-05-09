@@ -33,7 +33,6 @@ class CrossQSAC:
         use_simba: bool,
         simba_num_blocks: int,
         simba_hidden_dim: int,
-        policy_delay: int = 3,
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
 
@@ -54,7 +53,7 @@ class CrossQSAC:
             self.critic = CriticNet(
                 features_qf, layer_norm=layer_norm, batch_norm=batch_norm, batch_norm_mode=batch_norm_mode
             )
-            build_optimizer = lambda params: optax.adam(learning_rate, b1=0.5)
+            build_optimizer = lambda params: optax.adam(learning_rate)
         self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
             jax.random.split(critic_key, 2), obs, action
         )
@@ -69,12 +68,12 @@ class CrossQSAC:
         # Actor
         self.actor = ActorNet(features_pi, action_dim)
         self.actor_params = self.actor.init(actor_key, obs)
-        self.actor_optimizer = optax.adam(learning_rate, b1=0.5)
+        self.actor_optimizer = optax.adam(learning_rate)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
 
         # Entropy coefficient
         self.log_ent_coef = jnp.array(np.log(1.0))
-        self.entropy_optimizer = optax.adam(learning_rate, b1=0.5)
+        self.entropy_optimizer = optax.adam(learning_rate)
         self.entropy_optimizer_state = self.entropy_optimizer.init(self.log_ent_coef)
         self.target_entropy = -np.float32(action_dim)
 
@@ -83,7 +82,6 @@ class CrossQSAC:
         self.update_to_data = update_to_data
         self.tau = tau
         self.use_simba = use_simba
-        self.policy_delay = policy_delay
 
         self.cumulated_critic_loss = 0
         self.cumulated_critic_variance = 0
@@ -113,7 +111,6 @@ class CrossQSAC:
             self.entropy_optimizer_state,
             self.cumulated_critic_loss,
             self.cumulated_critic_variance,
-            step % self.policy_delay == 0,
             batch_samples,
             update_key,
         )
@@ -138,7 +135,6 @@ class CrossQSAC:
         entropy_opt_state,
         cumulated_critic_loss,
         cumulated_critic_variance,
-        update_actor,
         batch_samples,
         update_key,
     ):
@@ -160,24 +156,12 @@ class CrossQSAC:
             actor_params, critic_params, log_ent_coef, batch_samples, actor_key
         )
         actor_updates, actor_opt_state = self.actor_optimizer.update(actor_grads, actor_opt_state)
-        actor_params = jax.lax.cond(
-            update_actor,
-            optax.apply_updates,
-            lambda actor_params, actor_updates: actor_params,
-            actor_params,
-            actor_updates,
-        )
+        actor_params = optax.apply_updates(actor_params, actor_updates)
 
         # Update entropy coefficient
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
         entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
-        log_ent_coef = jax.lax.cond(
-            update_actor,
-            optax.apply_updates,
-            lambda log_ent_coef, entropy_updates: log_ent_coef,
-            log_ent_coef,
-            entropy_updates,
-        )
+        log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         if self.critic.batch_norm:
             critic_params["batch_stats"] = batch_stats["batch_stats"]
