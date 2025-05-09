@@ -30,6 +30,7 @@ def build_target(critic_params, critic_target_params):
     )
 
 
+#TODO: fully implement batch norm
 class iHLSAC:
     def __init__(
         self,

@@ -17,6 +17,7 @@ from slimsac.networks.architectures.simba import (
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
+#TODO: fully implement batch norm
 class HLSAC:
     def __init__(
         self,
