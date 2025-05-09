@@ -162,9 +162,10 @@ class CrossQSAC:
         actor_updates, actor_opt_state = self.actor_optimizer.update(actor_grads, actor_opt_state)
         actor_params = jax.lax.cond(
             update_actor,
-            optax.apply_updates(actor_params, actor_updates),
+            optax.apply_updates,
             lambda actor_params, actor_updates: actor_params,
-            (actor_params, actor_updates),
+            actor_params,
+            actor_updates,
         )
 
         # Update entropy coefficient
@@ -172,9 +173,10 @@ class CrossQSAC:
         entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
         log_ent_coef = jax.lax.cond(
             update_actor,
-            optax.apply_updates(log_ent_coef, entropy_updates),
+            optax.apply_updates,
             lambda log_ent_coef, entropy_updates: log_ent_coef,
-            (log_ent_coef, entropy_updates),
+            log_ent_coef,
+            entropy_updates,
         )
 
         if self.critic.batch_norm:
