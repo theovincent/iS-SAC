@@ -151,6 +151,9 @@ class CrossQSAC:
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
 
+        if self.critic.batch_norm:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
+
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_key
@@ -162,9 +165,6 @@ class CrossQSAC:
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
         entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
-
-        if self.critic.batch_norm:
-            critic_params["batch_stats"] = batch_stats["batch_stats"]
 
         cumulated_critic_loss = optax.incremental_update(critic_loss, cumulated_critic_loss, self.tau)
         cumulated_critic_variance = optax.incremental_update(critic_variance, cumulated_critic_variance, self.tau)
@@ -197,6 +197,8 @@ class CrossQSAC:
         target = samples.reward[..., None] + (1 - samples.is_terminal[..., None]) * (
             self.gamma**self.update_horizon
         ) * (next_q - jnp.exp(log_ent_coef) * next_log_prob[..., None])
+
+        target = jax.lax.stop_gradient(target)
 
         td_losses = jnp.square(q_value - target)
         variances = jnp.square(target) - q_value * target
