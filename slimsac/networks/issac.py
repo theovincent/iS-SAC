@@ -213,7 +213,7 @@ class isSAC:
         td_losses = jnp.mean(jnp.square(q_value - target), axis=0)
         variances = jnp.mean(jnp.square(target) - q_value * target, axis=0)
 
-        return td_losses.sum(), (td_losses.mean(axis=0), variances.mean(axis=0), batch_stats)
+        return td_losses.mean(), (td_losses.mean(axis=0), variances.mean(axis=0), batch_stats)
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key, idxs):
         action, log_prob = self.actor.apply(actor_params, samples.state, noise_key=key)
