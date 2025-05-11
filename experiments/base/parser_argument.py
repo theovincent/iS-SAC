@@ -105,7 +105,7 @@ def add_base_arguments(parser: argparse.ArgumentParser):
     )
     parser.add_argument(
         "-utd",
-        "--update_to_data",
+        "--data_to_update",
         help="Number of data points to collect per online Q-network update.",
         type=float,
         default=1,
@@ -150,18 +150,12 @@ def add_layer_norm(parser: argparse.ArgumentParser):
 
 def add_batch_norm(parser: argparse.ArgumentParser):
     parser.add_argument(
-        "-bn",
-        "--batch_norm",
-        help="Flag to add batch norm.",
-        default=False,
-        action="store_true",
-    )
-    parser.add_argument(
         "-bnm",
         "--batch_norm_mode",
         help="Batch normalization mode.",
         type=str,
-        default="bn",
+        default="",
+        choices=["", "bn", "brn"],
     )
 
 
@@ -175,73 +169,26 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
     )
 
 
-def add_hard_updates(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-tuf",
-        "--target_update_frequency",
-        help="Number of training steps before updating the target Q-network.",
-        type=int,
-        default=200,
-    )
-
-
-def add_histogram_loss_parameters(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-nb",
-        "--n_bins",
-        help="Number of bins composing the histogram.",
-        type=int,
-        default=50,
-    )
-    parser.add_argument(
-        "-minn",
-        "--min_value",
-        help="Value of the lowest learnable value of the target.",
-        type=float,
-        default=-100,
-    )
-    parser.add_argument(
-        "-maxn",
-        "--max_value",
-        help="Value of the highest learnable value of the target.",
-        type=float,
-        default=100,
-    )
-    parser.add_argument(
-        "-sigma",
-        "--sigma",
-        help="Standard deviation of each target sample. If \sigma / \eta = 0.75, then \sigma = 0.75 * (max_value - min_value) / n_bins",
-        type=float,
-        default=3,
-    )
-
-
 def add_simba_parameters(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-us",
-        "--use_simba",
-        help="Whether to use SimBa network architecture for the critic.",
-        action="store_true",
-        default=False,
-    )
     parser.add_argument(
         "-snb",
         "--simba_num_blocks",
-        help="Number of blocks in the SimBa critic network.",
+        help="Number of blocks in the SimBa critic network. If 0 then use classical MLP.",
         type=int,
         default=2,
-    )
-    parser.add_argument(
-        "-shd",
-        "--simba_hidden_dim",
-        help="Hidden layer dimension of the SimBa critic network.",
-        type=int,
-        default=512,
     )
 
 
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
+    add_layer_norm(parser)
+    add_batch_norm(parser)
+    add_simba_parameters(parser)
+
+
+@output_added_arguments
+def add_tfsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
     add_batch_norm(parser)
@@ -255,11 +202,3 @@ def add_issac_arguments(parser: argparse.ArgumentParser):
     add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
-def add_tfsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)

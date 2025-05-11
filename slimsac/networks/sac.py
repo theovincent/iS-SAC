@@ -5,12 +5,7 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import (
-    update_running_stats,
-    SimBaCriticNet,
-    copy_running_stats,
-    build_simba_optimizer,
-)
+from slimsac.networks.architectures.simba import update_running_stats, SimBaCriticNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 
 
@@ -23,7 +18,7 @@ class SAC:
         learning_rate: float,
         gamma: float,
         update_horizon: int,
-        update_to_data: int,
+        data_to_update: int,
         tau: float,
         features_pi: list,
         features_qf: list,
@@ -80,7 +75,7 @@ class SAC:
 
         self.gamma = gamma
         self.update_horizon = update_horizon
-        self.update_to_data = update_to_data
+        self.data_to_update = data_to_update
         self.tau = tau
         self.use_simba = use_simba
 
@@ -88,44 +83,42 @@ class SAC:
         self.cumulated_critic_variance = 0
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
-        if step % self.update_to_data != 0:
-            return None
+        if step % self.data_to_update == 0:
+            batch_samples = replay_buffer.sample()
 
-        batch_samples = replay_buffer.sample()
+            (
+                self.critic_params,
+                self.critic_target_params,
+                self.actor_params,
+                self.log_ent_coef,
+                self.critic_optimizer_state,
+                self.actor_optimizer_state,
+                self.entropy_optimizer_state,
+                self.cumulated_critic_loss,
+                self.cumulated_critic_variance,
+                losses,
+            ) = self.learn_on_batch(
+                self.critic_params,
+                self.critic_target_params,
+                self.actor_params,
+                self.log_ent_coef,
+                self.critic_optimizer_state,
+                self.actor_optimizer_state,
+                self.entropy_optimizer_state,
+                self.cumulated_critic_loss,
+                self.cumulated_critic_variance,
+                batch_samples,
+                update_key,
+            )
 
-        (
-            self.critic_params,
-            self.critic_target_params,
-            self.actor_params,
-            self.log_ent_coef,
-            self.critic_optimizer_state,
-            self.actor_optimizer_state,
-            self.entropy_optimizer_state,
-            self.cumulated_critic_loss,
-            self.cumulated_critic_variance,
-            losses,
-        ) = self.learn_on_batch(
-            self.critic_params,
-            self.critic_target_params,
-            self.actor_params,
-            self.log_ent_coef,
-            self.critic_optimizer_state,
-            self.actor_optimizer_state,
-            self.entropy_optimizer_state,
-            self.cumulated_critic_loss,
-            self.cumulated_critic_variance,
-            batch_samples,
-            update_key,
-        )
-
-        logs = {
-            "train/critic_loss": losses[0],
-            "train/actor_loss": losses[1],
-            "train/ent_coef": losses[2],
-            "networks/0_critic_loss": self.cumulated_critic_loss,
-            "networks/0_critic_variance": self.cumulated_critic_variance,
-        }
-        return logs
+            logs = {
+                "train/critic_loss": losses[0],
+                "train/actor_loss": losses[1],
+                "train/ent_coef": losses[2],
+                "networks/0_critic_loss": self.cumulated_critic_loss,
+                "networks/0_critic_variance": self.cumulated_critic_variance,
+            }
+            return logs
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(

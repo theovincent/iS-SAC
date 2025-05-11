@@ -5,16 +5,11 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import (
-    update_running_stats,
-    SimBaCriticNet,
-    copy_running_stats,
-    build_simba_optimizer,
-)
+from slimsac.networks.architectures.simba import update_running_stats, SimBaCriticNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
-class isSAC:
+class iSSAC:
     def __init__(
         self,
         key: jax.random.PRNGKey,
@@ -23,56 +18,31 @@ class isSAC:
         learning_rate: float,
         gamma: float,
         update_horizon: int,
-        update_to_data: int,
+        data_to_update: int,
         tau: float,
         features_pi: list,
         features_qf: list,
         layer_norm: bool,
-        batch_norm: bool,
         batch_norm_mode: str,
-        use_simba: bool,
         simba_num_blocks: int,
-        simba_hidden_dim: int,
         n_bellman_iterations: int,
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.n_bellman_iterations = n_bellman_iterations
+        self.simba_num_blocks = simba_num_blocks
 
         obs = jnp.zeros(observation_dim, dtype=jnp.float32)
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
-        # Critic (2 Q networks with n heads)
-        if use_simba:
+        if self.simba_num_blocks > 0:
             self.critic = SimBaCriticNet(
-                simba_hidden_dim,
-                simba_num_blocks,
-                n_heads=2 * (self.n_bellman_iterations + 1),
-                layer_norm=layer_norm,
-                batch_norm=batch_norm,
-                batch_norm_mode=batch_norm_mode,
+                features_qf[0], self.simba_num_blocks, 2 * (self.n_bellman_iterations + 1), layer_norm, batch_norm_mode
             )
-            build_optimizer = lambda params: build_simba_optimizer(params, learning_rate)
         else:
-            self.critic = CriticNet(
-                features_qf,
-                n_heads=2 * (self.n_bellman_iterations + 1),
-                layer_norm=layer_norm,
-                batch_norm=batch_norm,
-                batch_norm_mode=batch_norm_mode,
-            )
-            build_optimizer = lambda params: optax.adam(learning_rate)
-
+            self.critic = CriticNet(features_qf, 2 * (self.n_bellman_iterations + 1), layer_norm, batch_norm_mode)
         self.critic_params = self.critic.init(critic_key, obs, action)
-        self.critic_optimizer = build_optimizer(self.critic_params)
+        self.critic_optimizer = optax.adam(learning_rate)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
-        reformat_double = lambda x: jnp.moveaxis(x.reshape(*x.shape[:-1], 2, self.n_bellman_iterations + 1), -2, 0)
-        self.critic_apply = lambda *args, **kwargs: (
-            (lambda x, batch_stats: (reformat_double(x), batch_stats))(
-                *self.critic.apply(*args, mutable=["batch_stats"], **kwargs)
-            )
-            if batch_norm
-            else (reformat_double(self.critic.apply(*args, **kwargs)), None)
-        )
         self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
 
         # Actor
@@ -89,47 +59,40 @@ class isSAC:
 
         self.gamma = gamma
         self.update_horizon = update_horizon
-        self.update_to_data = update_to_data
+        self.data_to_update = data_to_update
         self.tau = tau
-        self.use_simba = use_simba
 
         self.cumulated_critic_losses = np.zeros(self.n_bellman_iterations)
-        self.cumulated_critic_variances = np.zeros(self.n_bellman_iterations)
+        self.cumulated_actor_loss = 0
+        self.cumulated_entropy_loss = 0
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
-        if step % self.update_to_data != 0:
-            return None
+        if step % self.data_to_update == 0:
+            batch_samples = replay_buffer.sample()
 
-        batch_samples = replay_buffer.sample()
-
-        (
-            self.critic_params,
-            self.actor_params,
-            self.log_ent_coef,
-            self.critic_optimizer_state,
-            self.actor_optimizer_state,
-            self.entropy_optimizer_state,
-            self.cumulated_critic_losses,
-            self.cumulated_critic_variances,
-            losses,
-        ) = self.learn_on_batch(
-            self.critic_params,
-            self.actor_params,
-            self.log_ent_coef,
-            self.critic_optimizer_state,
-            self.actor_optimizer_state,
-            self.entropy_optimizer_state,
-            self.cumulated_critic_losses,
-            self.cumulated_critic_variances,
-            batch_samples,
-            update_key,
-        )
-
-        logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
-        for idx_network in range(self.n_bellman_iterations):
-            logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
-            logs[f"networks/{idx_network}_critic_variance"] = self.cumulated_critic_variances[idx_network]
-        return logs
+            (
+                self.critic_params,
+                self.actor_params,
+                self.log_ent_coef,
+                self.critic_optimizer_state,
+                self.actor_optimizer_state,
+                self.entropy_optimizer_state,
+                self.cumulated_critic_losses,
+                self.cumulated_actor_loss,
+                self.cumulated_entropy_loss,
+            ) = self.learn_on_batch(
+                self.critic_params,
+                self.actor_params,
+                self.log_ent_coef,
+                self.critic_optimizer_state,
+                self.actor_optimizer_state,
+                self.entropy_optimizer_state,
+                self.cumulated_critic_losses,
+                self.cumulated_actor_loss,
+                self.cumulated_entropy_loss,
+                batch_samples,
+                update_key,
+            )
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
@@ -141,27 +104,26 @@ class isSAC:
         actor_opt_state,
         entropy_opt_state,
         cumulated_critic_losses,
-        cumulated_critic_variances,
+        cumulated_actor_loss,
+        cumulated_entropy_loss,
         batch_samples,
         update_key,
     ):
-        critic_key, actor_key, policy_critic_key = jax.random.split(update_key, 3)
+        critic_key, actor_key = jax.random.split(update_key)
 
-        if self.use_simba:
+        if self.simba_num_blocks > 0:
             # Update RSNorm
             critic_params = update_running_stats(critic_params, batch_samples.state)
         # Update critic
-        critic_grads, (critic_losses, critic_variances, batch_stats) = jax.grad(
-            self.critic_loss_on_batch, has_aux=True
-        )(critic_params, actor_params, log_ent_coef, batch_samples, critic_key)
+        critic_grads, (critic_losses, batch_stats) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
+            critic_params, actor_params, log_ent_coef, batch_samples, critic_key
+        )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
-        critic_loss = critic_losses.mean()
 
         # Update actor
-        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 0, self.n_bellman_iterations) + 1
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
-            actor_params, critic_params, log_ent_coef, batch_samples, actor_key, idxs
+            actor_params, critic_params, log_ent_coef, batch_samples, actor_key
         )
         actor_updates, actor_opt_state = self.actor_optimizer.update(actor_grads, actor_opt_state)
         actor_params = optax.apply_updates(actor_params, actor_updates)
@@ -172,11 +134,12 @@ class isSAC:
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         critic_params = self.soft_shift_params(critic_params)
-        if self.critic.batch_norm:
+        if self.critic.batch_norm_mode in ["bn", "brn"]:
             critic_params["batch_stats"] = batch_stats["batch_stats"]
 
-        cumulated_critic_losses = optax.incremental_update(critic_losses, cumulated_critic_losses, self.tau)
-        cumulated_critic_variances = optax.incremental_update(critic_variances, cumulated_critic_variances, self.tau)
+        cumulated_critic_losses = (1 - self.tau) * cumulated_critic_losses + self.tau * critic_losses
+        cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
+        cumulated_entropy_loss = (1 - self.tau) * cumulated_entropy_loss + self.tau * entropy_loss
 
         return (
             critic_params,
@@ -186,8 +149,8 @@ class isSAC:
             actor_opt_state,
             entropy_opt_state,
             cumulated_critic_losses,
-            cumulated_critic_variances,
-            (critic_loss, actor_loss, entropy_loss),
+            cumulated_actor_loss,
+            cumulated_entropy_loss,
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
@@ -195,33 +158,52 @@ class isSAC:
 
     def critic_loss_on_batch(self, critic_params, actor_params, log_ent_coef, samples, key):
         batch_size = samples.state.shape[0]
-        next_action, next_log_prob = self.actor.apply(actor_params, samples.next_state, noise_key=key)
-        all_q_values_double, batch_stats = self.critic_apply(
+        next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
+
+        # shape (2 x batch_size, 2, n_bellman_iterations + 1)
+        all_q_values, batch_stats = self.critic.apply(
             critic_params,
             jnp.concatenate((samples.state, samples.next_state)),
-            jnp.concatenate((samples.action, next_action)),
+            jnp.concatenate((samples.action, next_actions)),
+            mutable=["batch_stats"],
         )
-        next_q = jnp.min(all_q_values_double[:, batch_size:, :-1], axis=0)
-        q_value = all_q_values_double[:, :batch_size, 1:]
-        target = samples.reward[..., None] + (1 - samples.is_terminal[..., None]) * (
-            self.gamma**self.update_horizon
-        ) * (next_q - jnp.exp(log_ent_coef) * next_log_prob[..., None])
+        all_q_values_double = all_q_values.reshape((-1, 2, self.n_bellman_iterations + 1))
 
-        target = jax.lax.stop_gradient(target)
+        # shape (batch_size, 2, n_bellman_iterations)
+        q_values = all_q_values_double[:batch_size, :, 1:]
+        # shape (batch_size, n_bellman_iterations)
+        next_q_values = jnp.min(all_q_values_double[batch_size:, :, :-1], axis=1)
+        targets = jax.vmap(self.compute_target, in_axes=(0, 0, None, 0))(
+            samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs
+        )
+        # shape (batch_size, 2, n_bellman_iterations)
+        targets_reshape = jnp.repeat(targets[:, jnp.newaxis], 2, axis=1)
+        stop_gradient_targets = jax.lax.stop_gradient(targets_reshape)
 
-        td_losses = jnp.mean(jnp.square(q_value - target), axis=0)
-        variances = jnp.mean(jnp.square(target) - q_value * target, axis=0)
+        # shape (n_bellman_iterations)
+        td_losses = jnp.square(q_values - stop_gradient_targets).mean(axis=(0, 1))
+        return td_losses.sum(), (td_losses, batch_stats)
 
-        return td_losses.mean(), (td_losses.mean(axis=0), variances.mean(axis=0), batch_stats)
+    def compute_target(self, sample: ReplayElement, next_q_value: jax.Array, entropy_coef, next_log_prob):
+        # shape of next_q_values (n_bellman_iterations)
+        return sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
+            next_q_value - entropy_coef * next_log_prob
+        )
 
-    def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key, idxs):
-        action, log_prob = self.actor.apply(actor_params, samples.state, noise_key=key)
-        q_value_double, _ = self.critic_apply(critic_params, samples.state, action, True)
-        q_value = jnp.min(q_value_double, axis=0)
+    def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
+        policy_key, idx_network_key = jax.random.split(key)
+        actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=policy_key)
 
-        losses = jnp.exp(log_ent_coef) * log_prob - q_value[jnp.arange(q_value.shape[0]), idxs]
-        entropies = -log_prob
-        return losses.mean(), entropies.mean()
+        # shape (batch_size, 2, n_bellman_iterations + 1)
+        q_values_double = self.critic.apply(critic_params, samples.state, actions, use_running_average=True).reshape(
+            (-1, 2, self.n_bellman_iterations + 1)
+        )
+        idx_network = jax.random.randint(idx_network_key, (), 1, self.n_bellman_iterations)
+        # shape (batch_size)
+        q_values = jnp.min(q_values_double[:, :, idx_network], axis=1)
+
+        losses = jnp.exp(log_ent_coef) * log_probs - q_values
+        return losses.mean(), -log_probs.mean()
 
     @partial(jax.jit, static_argnames="self")
     def sample_action(self, state, actor_params, key=None):
@@ -229,28 +211,36 @@ class isSAC:
 
     @partial(jax.jit, static_argnames="self")
     def soft_shift_params(self, params):
+        # Shift the last weight matrix with shape (last_feature, 2 x (n_bellman_iterations + 1))
+        # Reminder: 2 x (n_bellman_iterations + 1) = [\bar{Q_0}^1, Q_1^1 ..., Q_K^1, bar{Q_0}^2, Q_1^2 ..., Q_K^2]
+        # Here we shifting: \bar{Q_0}^i <- Q_1^i with polyak averaging
         kernel = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"]
-        bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
-
-        updated_kernel = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
-            kernel[..., [1, self.n_bellman_iterations + 2]], kernel[..., [0, self.n_bellman_iterations + 1]], self.tau
-        )
-        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
-            bias[..., [1, self.n_bellman_iterations + 2]], bias[..., [0, self.n_bellman_iterations + 1]], self.tau
-        )
-
+        kernel = kernel.at[:, 0].set((1 - self.tau) * kernel[:, 0] + self.tau * kernel[:, 1])
         params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[
-            ..., [0, self.n_bellman_iterations + 1]
-        ].set(updated_kernel)
-        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[
-            ..., [0, self.n_bellman_iterations + 1]
-        ].set(updated_bias)
+            :, self.n_bellman_iterations + 1
+        ].set(
+            (1 - self.tau) * kernel[:, self.n_bellman_iterations + 1]
+            + self.tau * kernel[:, self.n_bellman_iterations + 2]
+        )
+
+        bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
+        bias = bias.at[0].set((1 - self.tau) * bias[0] + self.tau * bias[1])
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[self.n_bellman_iterations + 1].set(
+            (1 - self.tau) * bias[self.n_bellman_iterations + 1] + self.tau * bias[self.n_bellman_iterations + 2]
+        )
 
         return params
 
-    def get_model(self):
-        return {
-            "critic": self.critic_params,
-            "actor": self.actor_params,
-            "log_ent_coef": self.log_ent_coef,
+    def get_logs(self):
+        logs = {
+            "train/critic_loss": self.cumulated_critic_losses.mean(),
+            "train/actor_loss": self.cumulated_actor_loss,
+            "train/entropy_loss": self.cumulated_entropy_loss,
+            "train/entropy_coef": np.exp(self.log_ent_coef),
         }
+        for idx_network in range(min(self.n_bellman_iterations, 5)):
+            logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
+        return logs
+
+    def get_model(self):
+        return {"critic": self.critic_params, "actor": self.actor_params, "log_ent_coef": self.log_ent_coef}

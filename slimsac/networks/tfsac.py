@@ -23,7 +23,7 @@ class TFSAC:
         learning_rate: float,
         gamma: float,
         update_horizon: int,
-        update_to_data: int,
+        data_to_update: int,
         tau: float,
         features_pi: list,
         features_qf: list,
@@ -79,7 +79,7 @@ class TFSAC:
 
         self.gamma = gamma
         self.update_horizon = update_horizon
-        self.update_to_data = update_to_data
+        self.data_to_update = data_to_update
         self.tau = tau
         self.use_simba = use_simba
 
@@ -87,7 +87,7 @@ class TFSAC:
         self.cumulated_critic_variance = 0
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
-        if step % self.update_to_data != 0:
+        if step % self.data_to_update != 0:
             return None
 
         batch_samples = replay_buffer.sample()
