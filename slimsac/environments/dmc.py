@@ -89,10 +89,14 @@ class DMC:
         self.n_steps = 0
 
     def step(self, action):
-        self.state, reward, absorbing, _, _ = self.env.step(action)
-        self.n_steps += 1
-
-        return reward, absorbing
+        self.state, reward_1, absorbing, _, _ = self.env.step(action)
+        if absorbing:
+            self.n_steps += 1
+            return reward_1, absorbing
+        else:
+            self.state, reward_2, absorbing, _, _ = self.env.step(action)
+            self.n_steps += 2
+            return reward_1 + reward_2, absorbing
 
     def random_action(self):
         return self.env.action_space.sample()
