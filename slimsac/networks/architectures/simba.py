@@ -59,8 +59,8 @@ class SimBaCriticNet(nn.Module):
         var = self.param("rs_var", lambda _, s: jnp.ones(s, x.dtype), (x.shape[-1],))
         count = self.param("rs_count", lambda *_: jnp.array(0.0, dtype=self.dtype))
 
-        # normalized_x = (x - mean) / jnp.sqrt(var + self.eps)
-        x = jnp.concatenate([x, action], -1)
+        normalized_x = (x - mean) / jnp.sqrt(var + self.eps)
+        x = jnp.concatenate([normalized_x, action], -1)
 
         if self.batch_norm:
             x = BN(use_running_average=use_running_average)(x)
