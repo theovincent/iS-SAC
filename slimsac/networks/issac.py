@@ -46,7 +46,7 @@ class isSAC:
             self.critic = SimBaCriticNet(
                 simba_hidden_dim,
                 simba_num_blocks,
-                n_heads=self.n_bellman_iterations + 1,
+                n_heads=2 * (self.n_bellman_iterations + 1),
                 layer_norm=layer_norm,
                 batch_norm=batch_norm,
                 batch_norm_mode=batch_norm_mode,
@@ -55,21 +55,23 @@ class isSAC:
         else:
             self.critic = CriticNet(
                 features_qf,
-                n_heads=self.n_bellman_iterations + 1,
+                n_heads=2 * (self.n_bellman_iterations + 1),
                 layer_norm=layer_norm,
                 batch_norm=batch_norm,
                 batch_norm_mode=batch_norm_mode,
             )
             build_optimizer = lambda params: optax.adam(learning_rate)
-        self.critic_params = jax.vmap(self.critic.init, in_axes=[0, None, None])(
-            jax.random.split(critic_key, 2), obs, action
-        )
+
+        self.critic_params = self.critic.init(critic_key, obs, action)
         self.critic_optimizer = build_optimizer(self.critic_params)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
+        reformat_double = lambda x: jnp.moveaxis(x.reshape(*x.shape[:-1], 2, self.n_bellman_iterations + 1), -2, 0)
         self.critic_apply = lambda *args, **kwargs: (
-            self.critic.apply(*args, mutable=["batch_stats"], **kwargs)
+            (lambda x, batch_stats: (reformat_double(x), batch_stats))(
+                *self.critic.apply(*args, mutable=["batch_stats"], **kwargs)
+            )
             if batch_norm
-            else (self.critic.apply(*args, **kwargs), None)
+            else (reformat_double(self.critic.apply(*args, **kwargs)), None)
         )
         self.last_idx_mlp_critic = sum(1 for k in self.critic_params["params"] if k.startswith("Dense_")) - 1
 
@@ -195,7 +197,7 @@ class isSAC:
     def critic_loss_on_batch(self, critic_params, actor_params, log_ent_coef, samples, key):
         batch_size = samples.state.shape[0]
         next_action, next_log_prob = self.actor.apply(actor_params, samples.next_state, noise_key=key)
-        all_q_values_double, batch_stats = jax.vmap(self.critic_apply, in_axes=(0, None, None))(
+        all_q_values_double, batch_stats = self.critic_apply(
             critic_params,
             jnp.concatenate((samples.state, samples.next_state)),
             jnp.concatenate((samples.action, next_action)),
@@ -215,9 +217,7 @@ class isSAC:
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key, idxs):
         action, log_prob = self.actor.apply(actor_params, samples.state, noise_key=key)
-        q_value_double, _ = jax.vmap(self.critic_apply, in_axes=(0, None, None, None))(
-            critic_params, samples.state, action, True
-        )
+        q_value_double, _ = self.critic_apply(critic_params, samples.state, action, True)
         q_value = jnp.min(q_value_double, axis=0)
 
         losses = jnp.exp(log_ent_coef) * log_prob - q_value[jnp.arange(q_value.shape[0]), idxs]
@@ -234,12 +234,18 @@ class isSAC:
         bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
 
         updated_kernel = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
-            kernel[..., 1], kernel[..., 0], self.tau
+            kernel[..., [1, self.n_bellman_iterations + 2]], kernel[..., [0, self.n_bellman_iterations + 1]], self.tau
         )
-        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(bias[..., 1], bias[..., 0], self.tau)
+        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
+            bias[..., [1, self.n_bellman_iterations + 2]], bias[..., [0, self.n_bellman_iterations + 1]], self.tau
+        )
 
-        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[..., 0].set(updated_kernel)
-        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[..., 0].set(updated_bias)
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[
+            ..., [0, self.n_bellman_iterations + 1]
+        ].set(updated_kernel)
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[
+            ..., [0, self.n_bellman_iterations + 1]
+        ].set(updated_bias)
 
         return params
 
