@@ -109,8 +109,9 @@ def update_running_stats(params: fx.FrozenDict, batch_states: jnp.ndarray):
             "rs_count": tot_count,
         }
     )
-
-    return {"params": stats}
+    
+    params["params"] = stats
+    return params
 
 
 def copy_running_stats(from_params: fx.FrozenDict, to_params: fx.FrozenDict) -> fx.FrozenDict:
