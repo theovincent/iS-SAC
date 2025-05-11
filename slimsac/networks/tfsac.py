@@ -14,7 +14,7 @@ from slimsac.networks.architectures.simba import (
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 
 
-class CrossQSAC:
+class TFSAC:
     def __init__(
         self,
         key: jax.random.PRNGKey,

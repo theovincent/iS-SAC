@@ -4,7 +4,7 @@ import flax.linen as nn
 import jax.numpy as jnp
 import jax
 
-from slimsac.networks.architectures.crossq import BatchRenorm
+from slimsac.networks.architectures.batch_renorm import BatchRenorm
 
 
 class CriticNet(nn.Module):

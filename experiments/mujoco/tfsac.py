@@ -8,13 +8,11 @@ import jax
 
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
-from slimsac.environments.dmc import DMC
-from slimsac.networks.crossqsac import CrossQSAC
+from slimsac.environments.mujoco import Mujoco
+from slimsac.networks.tfsac import TFSAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
-import warnings
-warnings.simplefilter("ignore", DeprecationWarning)
 
 def run(argvs=sys.argv[1:]):
     env_name, algo_name = os.path.abspath(__file__).split("/")[-2], os.path.abspath(__file__).split("/")[-1][:-3]
@@ -25,8 +23,8 @@ def run(argvs=sys.argv[1:]):
 
     q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
 
-    env = DMC(p["experiment_name"].split("_")[-1], p["seed"])
-    eval_env = DMC(p["experiment_name"].split("_")[-1], p["seed"])
+    env = Mujoco(p["experiment_name"].split("_")[-1], p["seed"])
+    eval_env = Mujoco(p["experiment_name"].split("_")[-1], p["seed"])
 
     rb = ReplayBuffer(
         sampling_distribution=UniformSamplingDistribution(p["seed"]),
@@ -37,7 +35,7 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=False,
     )
-    agent = CrossQSAC(
+    agent = TFSAC(
         q_key,
         env.observation_dim,
         env.action_dim,

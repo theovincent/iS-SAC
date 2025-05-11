@@ -267,7 +267,7 @@ def add_issac_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_crossqsac_arguments(parser: argparse.ArgumentParser):
+def add_tfsac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
     add_batch_norm(parser)

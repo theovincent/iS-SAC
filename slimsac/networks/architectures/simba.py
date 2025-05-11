@@ -6,7 +6,7 @@ import jax
 import jax.numpy as jnp
 import optax
 
-from slimsac.networks.architectures.crossq import BatchRenorm
+from slimsac.networks.architectures.batch_renorm import BatchRenorm
 
 # Keys for RSNorm
 _RUNNING_STATS_KEYS = ("rs_mean", "rs_var", "rs_count")
