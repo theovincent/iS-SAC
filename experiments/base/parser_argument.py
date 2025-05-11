@@ -249,15 +249,6 @@ def add_sac_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_isac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-    add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
 def add_issac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
     add_layer_norm(parser)
@@ -272,32 +263,3 @@ def add_tfsac_arguments(parser: argparse.ArgumentParser):
     add_layer_norm(parser)
     add_batch_norm(parser)
     add_simba_parameters(parser)
-
-
-@output_added_arguments
-def add_hlsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-    add_histogram_loss_parameters(parser)
-
-
-@output_added_arguments
-def add_ihlsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-    add_n_bellman_iterations(parser)
-    add_histogram_loss_parameters(parser)
-
-
-@output_added_arguments
-def add_ishlsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-    add_n_bellman_iterations(parser)
-    add_histogram_loss_parameters(parser)

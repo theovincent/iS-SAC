@@ -14,7 +14,9 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
 import warnings
+
 warnings.simplefilter("ignore", DeprecationWarning)
+
 
 def run(argvs=sys.argv[1:]):
     env_name, algo_name = os.path.abspath(__file__).split("/")[-2], os.path.abspath(__file__).split("/")[-1][:-3]
