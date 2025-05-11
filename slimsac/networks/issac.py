@@ -234,12 +234,12 @@ class isSAC:
         bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
 
         updated_kernel = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(
-            kernel[..., 1:], kernel[..., :-1], self.tau
+            kernel[..., 1], kernel[..., 0], self.tau
         )
-        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(bias[..., 1:], bias[..., :-1], self.tau)
+        updated_bias = jax.vmap(optax.incremental_update, in_axes=(0, 0, None))(bias[..., 1], bias[..., 0], self.tau)
 
-        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[..., :-1].set(updated_kernel)
-        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[..., :-1].set(updated_bias)
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[..., 0].set(updated_kernel)
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[..., 0].set(updated_bias)
 
         return params
 
