@@ -193,7 +193,7 @@ class SAC:
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
-        return log_ent_coef * (entropy - self.target_entropy)
+        return jnp.exp(log_ent_coef) * (entropy - self.target_entropy)
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
         next_action, next_log_prob = self.actor.apply(actor_params, samples.next_state, noise_key=key)

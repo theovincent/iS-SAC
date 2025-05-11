@@ -191,7 +191,7 @@ class isSAC:
         )
 
     def entropy_loss(self, log_ent_coef, entropy):
-        return log_ent_coef * (entropy - self.target_entropy)
+        return jnp.exp(log_ent_coef) * (entropy - self.target_entropy)
 
     def critic_loss_on_batch(self, critic_params, actor_params, log_ent_coef, samples, key):
         batch_size = samples.state.shape[0]
