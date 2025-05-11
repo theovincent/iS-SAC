@@ -149,8 +149,7 @@ class isSAC:
 
         if self.use_simba:
             # Update RSNorm
-            critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
-            critic_params = jax.vmap(copy_running_stats, in_axes=(None, 0))(critic_params_0, critic_params)
+            critic_params = update_running_stats(critic_params, batch_samples.state)
         # Update critic
         critic_grads, (critic_losses, critic_variances, batch_stats) = jax.grad(
             self.critic_loss_on_batch, has_aux=True
