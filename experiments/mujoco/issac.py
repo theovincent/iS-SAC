@@ -52,7 +52,7 @@ def run(argvs=sys.argv[1:]):
         use_simba=p["use_simba"],
         simba_num_blocks=p["simba_num_blocks"],
         simba_hidden_dim=p["simba_hidden_dim"],
-        n_networks=p["n_networks"],
+        n_bellman_iterations=p["n_bellman_iterations"],
     )
     train(train_key, p, agent, env, eval_env, rb)
 

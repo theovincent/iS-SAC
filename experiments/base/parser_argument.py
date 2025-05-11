@@ -165,11 +165,11 @@ def add_batch_norm(parser: argparse.ArgumentParser):
     )
 
 
-def add_n_networks(parser: argparse.ArgumentParser):
+def add_n_bellman_iterations(parser: argparse.ArgumentParser):
     parser.add_argument(
-        "-nn",
-        "--n_networks",
-        help="Number of online networks to train in in parallel. (K)",
+        "-nbi",
+        "--n_bellman_iterations",
+        help="Number of bellman iterations to train in parallel. (K)",
         type=int,
         default=3,
     )
@@ -254,7 +254,7 @@ def add_isac_arguments(parser: argparse.ArgumentParser):
     add_layer_norm(parser)
     add_batch_norm(parser)
     add_simba_parameters(parser)
-    add_n_networks(parser)
+    add_n_bellman_iterations(parser)
 
 
 @output_added_arguments
@@ -263,7 +263,7 @@ def add_issac_arguments(parser: argparse.ArgumentParser):
     add_layer_norm(parser)
     add_batch_norm(parser)
     add_simba_parameters(parser)
-    add_n_networks(parser)
+    add_n_bellman_iterations(parser)
 
 
 @output_added_arguments
@@ -289,7 +289,7 @@ def add_ihlsac_arguments(parser: argparse.ArgumentParser):
     add_layer_norm(parser)
     add_batch_norm(parser)
     add_simba_parameters(parser)
-    add_n_networks(parser)
+    add_n_bellman_iterations(parser)
     add_histogram_loss_parameters(parser)
 
 
@@ -299,5 +299,5 @@ def add_ishlsac_arguments(parser: argparse.ArgumentParser):
     add_layer_norm(parser)
     add_batch_norm(parser)
     add_simba_parameters(parser)
-    add_n_networks(parser)
+    add_n_bellman_iterations(parser)
     add_histogram_loss_parameters(parser)

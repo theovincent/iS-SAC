@@ -33,10 +33,10 @@ class isSAC:
         use_simba: bool,
         simba_num_blocks: int,
         simba_hidden_dim: int,
-        n_networks: int,
+        n_bellman_iterations: int,
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
-        self.n_networks = n_networks
+        self.n_bellman_iterations = n_bellman_iterations
 
         obs = jnp.zeros(observation_dim, dtype=jnp.float32)
         action = jnp.zeros(action_dim, dtype=jnp.float32)
@@ -46,7 +46,7 @@ class isSAC:
             self.critic = SimBaCriticNet(
                 simba_hidden_dim,
                 simba_num_blocks,
-                n_heads=self.n_networks + 1,
+                n_heads=self.n_bellman_iterations + 1,
                 layer_norm=layer_norm,
                 batch_norm=batch_norm,
                 batch_norm_mode=batch_norm_mode,
@@ -55,7 +55,7 @@ class isSAC:
         else:
             self.critic = CriticNet(
                 features_qf,
-                n_heads=self.n_networks + 1,
+                n_heads=self.n_bellman_iterations + 1,
                 layer_norm=layer_norm,
                 batch_norm=batch_norm,
                 batch_norm_mode=batch_norm_mode,
@@ -91,8 +91,8 @@ class isSAC:
         self.tau = tau
         self.use_simba = use_simba
 
-        self.cumulated_critic_losses = np.zeros(self.n_networks)
-        self.cumulated_critic_variances = np.zeros(self.n_networks)
+        self.cumulated_critic_losses = np.zeros(self.n_bellman_iterations)
+        self.cumulated_critic_variances = np.zeros(self.n_bellman_iterations)
 
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.update_to_data != 0:
@@ -124,7 +124,7 @@ class isSAC:
         )
 
         logs = {"train/critic_loss": losses[0], "train/actor_loss": losses[1], "train/ent_coef": losses[2]}
-        for idx_network in range(self.n_networks):
+        for idx_network in range(self.n_bellman_iterations):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
             logs[f"networks/{idx_network}_critic_variance"] = self.cumulated_critic_variances[idx_network]
         return logs
@@ -158,7 +158,7 @@ class isSAC:
         critic_loss = critic_losses.mean()
 
         # Update actor
-        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 0, self.n_networks) + 1
+        idxs = jax.random.randint(policy_critic_key, (batch_samples.action.shape[0],), 0, self.n_bellman_iterations) + 1
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_key, idxs
         )
