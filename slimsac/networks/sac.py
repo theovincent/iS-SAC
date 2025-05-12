@@ -174,6 +174,7 @@ class SAC:
             partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None), out_axes=(1, 0)
         )(critic_params, samples.state, samples.action)
 
+        q_values = q_values.squeeze(-1)
         # shape (batch_size, 2)
         next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_target_params, samples.next_state, next_actions, True
