@@ -170,6 +170,7 @@ class TFSAC:
             jnp.concatenate((samples.action, next_actions)),
         )
 
+        all_q_values_double = all_q_values_double.squeeze(-1)
         # shape (batch_size, 2)
         q_values = all_q_values_double[:batch_size]
         # shape (batch_size)
