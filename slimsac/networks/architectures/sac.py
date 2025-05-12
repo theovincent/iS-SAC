@@ -9,10 +9,9 @@ from slimsac.networks.architectures.batch_renorm import BatchRenorm
 
 class CriticNet(nn.Module):
     features: Sequence[int]
-    n_heads: int = 1
-    layer_norm: bool = False
-    batch_norm: bool = False
-    batch_norm_mode: str = "bn"
+    n_heads: int
+    layer_norm: bool
+    batch_norm_mode: str  # choices ("", "bn", "brn")
 
     @nn.compact
     def __call__(self, x: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
@@ -20,26 +19,23 @@ class CriticNet(nn.Module):
             BN = nn.BatchNorm
         elif "brn" in self.batch_norm_mode:
             BN = BatchRenorm
-        else:
-            raise NotImplementedError
 
         x = jnp.squeeze(x)
         x = jnp.concatenate([x, action], -1)
 
-        if self.batch_norm:
+        if self.batch_norm_mode in ["bn", "brn"]:
             x = BN(use_running_average=use_running_average)(x)
 
-        for n_units in self.features:
-            x = nn.Dense(n_units)(x)
+        for feature in self.features:
+            x = nn.Dense(feature)(x)
             if self.layer_norm:
                 x = nn.LayerNorm()(x)
             x = nn.relu(x)
 
-            if self.batch_norm:
+            if self.batch_norm_mode in ["bn", "brn"]:
                 x = BN(use_running_average=use_running_average)(x)
 
-        x = nn.Dense(self.n_heads)(x)
-        return x
+        return nn.Dense(self.n_heads)(x)
 
 
 class ActorNet(nn.Module):
@@ -51,8 +47,8 @@ class ActorNet(nn.Module):
     @nn.compact
     def __call__(self, x: jnp.ndarray, noise_key=None) -> tuple[jnp.ndarray, jnp.ndarray]:
         x = jnp.squeeze(x)
-        for n_units in self.features:
-            x = nn.Dense(n_units)(x)
+        for feature in self.features:
+            x = nn.Dense(feature)(x)
             x = nn.relu(x)
 
         mean = nn.Dense(self.action_dim)(x)

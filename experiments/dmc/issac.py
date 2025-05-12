@@ -9,7 +9,7 @@ import jax
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
 from slimsac.environments.dmc import DMC
-from slimsac.networks.issac import isSAC
+from slimsac.networks.issac import iSSAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
@@ -39,23 +39,20 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=False,
     )
-    agent = isSAC(
+    agent = iSSAC(
         q_key,
         env.observation_dim,
         env.action_dim,
         learning_rate=p["learning_rate"],
         gamma=p["gamma"],
         update_horizon=p["update_horizon"],
-        update_to_data=p["update_to_data"],
+        data_to_update=p["data_to_update"],
         tau=p["tau"],
         features_pi=p["features_pi"],
         features_qf=p["features_qf"],
         layer_norm=p["layer_norm"],
-        batch_norm=p["batch_norm"],
         batch_norm_mode=p["batch_norm_mode"],
-        use_simba=p["use_simba"],
         simba_num_blocks=p["simba_num_blocks"],
-        simba_hidden_dim=p["simba_hidden_dim"],
         n_bellman_iterations=p["n_bellman_iterations"],
     )
     train(train_key, p, agent, env, eval_env, rb)
