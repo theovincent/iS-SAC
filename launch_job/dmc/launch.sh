@@ -27,4 +27,4 @@ launch_job/dmc/${PLATFORM}_sac.sh --first_seed 1 --last_seed 2 --n_parallel_seed
 launch_job/dmc/${PLATFORM}_tfsac.sh --first_seed 1 --last_seed 2 --n_parallel_seeds 1 $SHARED_ARGS $SAC_ARGS
 
 ISSAC_ARGS="--experiment_name L2_K${N_BELLMAN_ITERATIONS}_${SHARED_NAME}_${GAME} --n_bellman_iterations $N_BELLMAN_ITERATIONS"
-launch_job/dmc/${PLATFORM}_issac.sh --first_seed 1 --last_seed 2 --n_parallel_seeds 1 $SHARED_ARGS $L2_ARGS $ISSAC_ARGS
+launch_job/dmc/${PLATFORM}_issac.sh --first_seed 1 --last_seed 2 --n_parallel_seeds 1 $SHARED_ARGS $ISSAC_ARGS
