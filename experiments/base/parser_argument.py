@@ -154,8 +154,8 @@ def add_batch_norm(parser: argparse.ArgumentParser):
         "--batch_norm_mode",
         help="Batch normalization mode.",
         type=str,
-        default="",
-        choices=["", "bn", "brn"],
+        default="no",
+        choices=["no", "bn", "brn"],
     )
 
 

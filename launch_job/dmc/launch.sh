@@ -5,7 +5,7 @@ SHARED_ARGS="--replay_buffer_capacity 1_000_000 --batch_size 256 --update_horizo
 GAME="dog-run" # humanoid-stand humanoid-walk humanoid-run dog-stand dog-walk dog-run dog-trot
 N_BELLMAN_ITERATIONS=4
 LAYER_NORM=1  # 0 1
-BATCH_NORM_MODE="bn"  # bn brn
+BATCH_NORM_MODE="bn"  # no bn brn
 SIMBA_NUM_BLOCKS=2 # 0 2
 
 PLATFORM="normal/local"  # nhrfau/cluster normal/cluster normal/local
