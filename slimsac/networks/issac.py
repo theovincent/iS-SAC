@@ -198,9 +198,9 @@ class iSSAC:
         q_values_double = self.critic.apply(critic_params, samples.state, actions, use_running_average=True).reshape(
             (-1, 2, self.n_bellman_iterations + 1)
         )
-        idx_network = jax.random.randint(idx_network_key, (), 1, self.n_bellman_iterations)
-        # shape (batch_size)
-        q_values = jnp.min(q_values_double[:, :, idx_network], axis=1)
+        batch_size = samples.state.shape[0]
+        idxs = jax.random.randint(idx_network_key, (batch_size,), 1, self.n_bellman_iterations + 1)
+        q_values = jnp.min(q_values_double[jnp.arange(batch_size), :, idxs], axis=1)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         return losses.mean(), -log_probs.mean()
