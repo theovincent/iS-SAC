@@ -1,4 +1,4 @@
-SHARED_ARGS="--features 512 --replay_buffer_capacity 1_000_000 --batch_size 256 --update_horizon 1 --gamma 0.99 \
+SHARED_ARGS="--replay_buffer_capacity 1_000_000 --batch_size 256 --update_horizon 1 --gamma 0.99 \
     --learning_rate 1e-3 --horizon 1_000 --n_samples 500_000 --data_to_update 4 --features_qf 512 --features_pi 256 256 \
     --tau 5e-3"
 
