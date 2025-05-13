@@ -179,7 +179,7 @@ class SAC:
         next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_target_params, samples.next_state, next_actions, True
         )
-        next_q_values = jnp.min(next_q_values_double, axis=1)
+        next_q_values = jnp.min(next_q_values_double.squeeze(-1), axis=1)
         targets_ = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
         # shape (batch_size, 2)
         targets = jnp.repeat(targets_[:, jnp.newaxis], 2, axis=1)
