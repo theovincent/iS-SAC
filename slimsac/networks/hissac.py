@@ -98,8 +98,10 @@ class hiSSAC:
                 update_key,
             )
 
-        if step % self.target_update_frequency == 0 or True:
+        if step % self.target_update_frequency == 0:
             self.critic_params = self.shift_params(self.critic_params)
+        if step % self.target_sync_frequency == 0:
+            self.critic_params = self.sync_target_params(self.critic_params)
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
@@ -232,6 +234,25 @@ class hiSSAC:
             params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[
                 offset : offset + self.n_bellman_iterations
             ].set(bias[offset + self.n_bellman_iterations : offset + 2 * self.n_bellman_iterations])
+
+        return params
+
+    @partial(jax.jit, static_argnames="self")
+    def sync_target_params(self, params):
+        # Synchronize the last weight matrix with shape (last_feature, 2 x n_bellman_iterations x n_actions)
+        # Reminder: 2 * self.n_bellman_iterations = [\bar{Q_0}, ..., \bar{Q_K-1}, Q_1, ..., Q_K]
+        # Here we synchronize: \bar{Q_i} <- Q_i
+        for offset in [0, 2 * self.n_bellman_iterations]:
+            kernel = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"]
+            params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[
+                :, offset + 1 : offset + self.n_bellman_iterations
+            ].set(kernel[:, offset + self.n_bellman_iterations : offset + 2 * self.n_bellman_iterations - 1])
+
+            # Synchronize the last bias vector with shape (2 x n_bellman_iterations x n_actions)
+            bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
+            params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[
+                offset + 1 : offset + self.n_bellman_iterations
+            ].set(bias[offset + self.n_bellman_iterations : offset + 2 * self.n_bellman_iterations - 1])
 
         return params
 
