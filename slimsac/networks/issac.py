@@ -215,18 +215,23 @@ class iSSAC:
         # Reminder: 2 x (n_bellman_iterations + 1) = [\bar{Q_0}^1, Q_1^1 ..., Q_K^1, bar{Q_0}^2, Q_1^2 ..., Q_K^2]
         # Here we shifting: \bar{Q_0}^i <- Q_1^i with polyak averaging
         kernel = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"]
-        kernel = kernel.at[:, 0].set((1 - self.tau) * kernel[:, 0] + self.tau * kernel[:, 1])
+        kernel = kernel.at[:, 0 : self.n_bellman_iterations].set(
+            (1 - self.tau) * kernel[:, 0 : self.n_bellman_iterations]
+            + self.tau * kernel[:, 1 : self.n_bellman_iterations + 1]
+        )
         params["params"][f"Dense_{self.last_idx_mlp_critic}"]["kernel"] = kernel.at[
-            :, self.n_bellman_iterations + 1
+            :, self.n_bellman_iterations + 1 : -1
         ].set(
-            (1 - self.tau) * kernel[:, self.n_bellman_iterations + 1]
-            + self.tau * kernel[:, self.n_bellman_iterations + 2]
+            (1 - self.tau) * kernel[:, self.n_bellman_iterations + 1 : -1]
+            + self.tau * kernel[:, self.n_bellman_iterations + 2 :]
         )
 
         bias = params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"]
-        bias = bias.at[0].set((1 - self.tau) * bias[0] + self.tau * bias[1])
-        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[self.n_bellman_iterations + 1].set(
-            (1 - self.tau) * bias[self.n_bellman_iterations + 1] + self.tau * bias[self.n_bellman_iterations + 2]
+        bias = bias.at[0 : self.n_bellman_iterations].set(
+            (1 - self.tau) * bias[0 : self.n_bellman_iterations] + self.tau * bias[1 : self.n_bellman_iterations + 1]
+        )
+        params["params"][f"Dense_{self.last_idx_mlp_critic}"]["bias"] = bias.at[self.n_bellman_iterations + 1 : -1].set(
+            (1 - self.tau) * bias[self.n_bellman_iterations + 1 : -1] + self.tau * bias[self.n_bellman_iterations + 2 :]
         )
 
         return params
