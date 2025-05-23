@@ -69,6 +69,9 @@ class SimbaCriticNet(nn.Module):
             BN = nn.BatchNorm
         elif "brn" in self.batch_norm_mode:
             BN = BatchRenorm
+        else:
+            BN = lambda: lambda x, **kwargs: x
+
         self.batch_norm_1 = BN()
         self.batch_norm_2 = BN()
         self.obs_norm = RSNorm()
@@ -86,12 +89,10 @@ class SimbaCriticNet(nn.Module):
         obs_mean, obs_var = self.obs_norm(x, update_stats=update_stats)
         x = (x - obs_mean) / jnp.sqrt(obs_var + 1e-8)
         x = jnp.concatenate((x, actions), axis=1)
-        if self.batch_norm_mode in ["bn", "brn"]:
-            x = self.batch_norm_1(x, use_running_average=use_running_average)
+        x = self.batch_norm_1(x, use_running_average=use_running_average)
         x = self.embedder(x)
         x = self.encoder(x)
-        if self.batch_norm_mode in ["bn", "brn"]:
-            x = self.batch_norm_2(x, use_running_average=use_running_average)
+        x = self.batch_norm_2(x, use_running_average=use_running_average)
         x = self.predictor(x)
         return x, rewards
 
@@ -281,6 +282,9 @@ class SimbaV2Critic(nn.Module):
             BN = nn.BatchNorm
         elif "brn" in self.batch_norm_mode:
             BN = BatchRenorm
+        else:
+            BN = lambda: lambda x, **kwargs: x
+
         self.batch_norm_1 = BN()
         self.batch_norm_2 = BN()
         self.obs_norm = RSNorm()
@@ -315,12 +319,10 @@ class SimbaV2Critic(nn.Module):
             rewards = self.scale_reward(r_var, rewards)
         x = (x - obs_mean) / jnp.sqrt(obs_var + 1e-8)
         x = jnp.concatenate((x, actions), axis=1)
-        if self.batch_norm_mode in ["bn", "brn"]:
-            x = self.batch_norm_1(x, use_running_average=use_running_average)
+        x = self.batch_norm_1(x, use_running_average=use_running_average)
         x = self.embedder(x)
         x = self.encoder(x)
-        if self.batch_norm_mode in ["bn", "brn"]:
-            x = self.batch_norm_2(x, use_running_average=use_running_average)
+        x = self.batch_norm_2(x, use_running_average=use_running_average)
         x = self.predictor(x)
         return x, rewards
 
