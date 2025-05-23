@@ -6,7 +6,7 @@ import random
 
 import jax
 
-from experiments.base.sac import train
+from experiments.base.sac import train_online
 from experiments.base.utils import prepare_logs
 from slimsac.environments.mujoco import Mujoco
 from slimsac.networks.tfsac import TFSAC
@@ -50,7 +50,7 @@ def run(argvs=sys.argv[1:]):
         batch_norm_mode=p["batch_norm_mode"],
         simba_num_blocks=p["simba_num_blocks"],
     )
-    train(train_key, p, agent, env, eval_env, rb)
+    train_online(train_key, p, agent, env, eval_env, rb)
 
 
 if __name__ == "__main__":
