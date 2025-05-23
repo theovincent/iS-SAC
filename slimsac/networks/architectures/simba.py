@@ -151,7 +151,7 @@ class SimbaV2Critic(nn.Module):
         use_running_average=False,
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
         if self.is_initializing():
-            dummy = jnp.zeros((observations.shape[0]), dtype=observations.dtype)
+            dummy = jnp.zeros((1,), dtype=observations.dtype)
             self.r_norm(dummy, update_stats=False)
 
         x = jnp.squeeze(observations, -1)
@@ -168,7 +168,7 @@ class SimbaV2Critic(nn.Module):
         self.obs_norm(obs[None, :], update_stats=True)
         self.G.value = gamma * (1 - episode_end) * self.G.value + reward
         self.G_r_max.value = jnp.maximum(self.G_r_max.value, jnp.max(jnp.abs(self.G.value)))
-        self.r_norm(self.G.value[None, :], update_stats=True)
+        self.r_norm(self.G.value, update_stats=True)
 
     def loss(self, reward_stats, pred_log_probs, target_log_probs, reward, done, actor_entropy, gamma):
         reward = normalize_rewards(
