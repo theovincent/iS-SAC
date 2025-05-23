@@ -10,7 +10,7 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.utils import collect_single_sample, evaluate_policy
 
 
-def train(
+def train_online(
     key: jax.random.PRNGKey,
     p: dict,
     agent: SAC,
