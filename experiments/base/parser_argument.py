@@ -177,6 +177,14 @@ def add_simba_parameters(parser: argparse.ArgumentParser):
         type=int,
         default=2,
     )
+    parser.add_argument(
+        "-sm",
+        "--simba_mode",
+        help="SimBa mode.",
+        type=str,
+        default="v2",
+        choices=["no", "v1", "v2"],
+    )
 
 
 def add_hard_updates(parser: argparse.ArgumentParser):

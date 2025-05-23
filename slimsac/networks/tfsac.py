@@ -5,7 +5,7 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import update_running_stats, SimBaCriticNet
+from slimsac.networks.architectures.simba import update_running_stats, SimbaCriticNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -34,7 +34,7 @@ class TFSAC:
 
         # Critic (2 Q networks)
         if self.simba_num_blocks > 0:
-            self.critic = SimBaCriticNet(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
+            self.critic = SimbaCriticNet(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
         else:
             self.critic = CriticNet(features_qf, 1, layer_norm, batch_norm_mode)
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(

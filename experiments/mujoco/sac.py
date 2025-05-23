@@ -41,6 +41,7 @@ def run(argvs=sys.argv[1:]):
         env.action_dim,
         learning_rate=p["learning_rate"],
         gamma=p["gamma"],
+        batch_size=p["batch_size"],
         update_horizon=p["update_horizon"],
         data_to_update=p["data_to_update"],
         tau=p["tau"],
@@ -48,6 +49,7 @@ def run(argvs=sys.argv[1:]):
         features_qf=p["features_qf"],
         layer_norm=p["layer_norm"],
         batch_norm_mode=p["batch_norm_mode"],
+        simba_mode=p["simba_mode"],
         simba_num_blocks=p["simba_num_blocks"],
     )
     train(train_key, p, agent, env, eval_env, rb)

@@ -5,7 +5,7 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import update_running_stats, SimBaCriticNet
+from slimsac.networks.architectures.simba import SimbaCriticNet, update_mutable_params, SimbaV2Critic
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -17,6 +17,7 @@ class SAC:
         action_dim,
         learning_rate: float,
         gamma: float,
+        batch_size: int,
         update_horizon: int,
         data_to_update: int,
         tau: float,
@@ -24,21 +25,25 @@ class SAC:
         features_qf: list,
         layer_norm: bool,
         batch_norm_mode: str,
+        simba_mode: str,
         simba_num_blocks: int,
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
-        self.simba_num_blocks = simba_num_blocks
 
-        obs = jnp.zeros(observation_dim, dtype=jnp.float32)
-        action = jnp.zeros(action_dim, dtype=jnp.float32)
+        obs = jnp.zeros((batch_size, observation_dim, 1), dtype=jnp.float32)
+        actions = jnp.zeros((batch_size, action_dim), dtype=jnp.float32)
+        rewards = jnp.zeros((batch_size,), dtype=jnp.float32)
+        dones = jnp.zeros((batch_size,), dtype=jnp.float32)
 
         # Critic (2 Q networks)
-        if self.simba_num_blocks > 0:
-            self.critic = SimBaCriticNet(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
+        if simba_mode == "v1":
+            self.critic = SimbaCriticNet(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
+        elif simba_mode == "v2":
+            self.critic = SimbaV2Critic(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode, gamma)
         else:
             self.critic = CriticNet(features_qf, 1, layer_norm, batch_norm_mode)
-        self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
-            jax.random.split(critic_key, 2), obs, action
+        self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None, None, None))(
+            jax.random.split(critic_key, 2), obs, actions, rewards, dones
         )
         self.critic_target_params = self.critic_params.copy()
         self.critic_optimizer = optax.adam(learning_rate)
@@ -113,16 +118,8 @@ class SAC:
     ):
         critic_key, actor_key = jax.random.split(update_key, 2)
 
-        if self.simba_num_blocks > 0:
-            # Update RSNorm
-            critic_params_0 = update_running_stats(jax.tree.map(lambda x: x[0], critic_params), batch_samples.state)
-            for rs_keys in ["rs_mean", "rs_var", "rs_count"]:
-                critic_params["params"][rs_keys] = jnp.repeat(
-                    critic_params_0["params"][rs_keys][jnp.newaxis], 2, axis=0
-                )
-                critic_target_params["params"][rs_keys] = critic_params["params"][rs_keys].copy()
         # Update critic
-        (critic_loss, batch_stats), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
+        (critic_loss, mutable_stats), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_key
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
@@ -142,9 +139,10 @@ class SAC:
 
         # Update critic target
         critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
-        if self.critic.batch_norm_mode in ["bn", "brn"]:
-            critic_params["batch_stats"] = batch_stats["batch_stats"]
-            critic_target_params["batch_stats"] = batch_stats["batch_stats"]
+
+        # Update mutable params
+        critic_params = update_mutable_params(critic_params, mutable_stats)
+        critic_target_params = update_mutable_params(critic_target_params, mutable_stats)
 
         cumulated_critic_loss = (1 - self.tau) * cumulated_critic_loss + self.tau * critic_loss
         cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
@@ -169,27 +167,30 @@ class SAC:
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
 
-        # shape (batch_size, 2) | (2, batch_stats)
-        q_values, batch_stats = jax.vmap(
-            partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None), out_axes=(1, 0)
-        )(critic_params, samples.state, samples.action)
+        # shape (batch_size, 2) | (2, mutable_stats)
+        (q_values, rewards), mutable_stats = jax.vmap(
+            partial(self.critic.apply, mutable=["batch_stats", "running_stats", "reward_stats"], update_stats=True),
+            in_axes=(0, None, None, None, None),
+            out_axes=(1, 0),
+        )(critic_params, samples.state, samples.action, samples.reward, samples.is_terminal)
 
-        q_values = q_values.squeeze(-1)
         # shape (batch_size, 2)
-        next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
-            critic_target_params, samples.next_state, next_actions, True
+        next_q_values_double, _ = jax.vmap(self.critic.apply, in_axes=(0, None, None, None, None, None), out_axes=1)(
+            critic_target_params, samples.next_state, next_actions, None, None, True
         )
-        next_q_values = jnp.min(next_q_values_double.squeeze(-1), axis=1)
-        targets_ = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
+        next_q_values = jnp.min(next_q_values_double, axis=1)
+        targets_ = self.compute_target(
+            rewards[:, 0], samples.is_terminal, next_q_values, jnp.exp(log_ent_coef), next_log_probs
+        )
         # shape (batch_size, 2)
         targets = jnp.repeat(targets_[:, jnp.newaxis], 2, axis=1)
 
         td_losses = jnp.square(q_values - targets)
-        return td_losses.mean(), batch_stats
+        return td_losses.mean(), mutable_stats
 
-    def compute_target(self, sample: ReplayElement, next_q_value: jax.Array, entropy_coef, next_log_prob):
+    def compute_target(self, reward, is_terminal, next_q_value: jax.Array, entropy_coef, next_log_prob):
         # shape of next_q_values (batch_size)
-        return sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
+        return reward + (1 - is_terminal) * (self.gamma**self.update_horizon) * (
             next_q_value - entropy_coef * next_log_prob
         )
 
@@ -197,8 +198,8 @@ class SAC:
         actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=key)
 
         # shape (batch_size, 2)
-        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
-            critic_params, samples.state, actions, True
+        q_value_double, _ = jax.vmap(self.critic.apply, in_axes=(0, None, None, None, None, None), out_axes=1)(
+            critic_params, samples.state, actions, None, None, True
         )
         # shape (batch_size)
         q_values = jnp.min(q_value_double, axis=1)

@@ -5,7 +5,7 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import update_running_stats, SimBaCriticNet
+from slimsac.networks.architectures.simba import update_running_stats, SimbaCriticNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -39,7 +39,7 @@ class hiSSAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         if self.simba_num_blocks > 0:
-            self.critic = SimBaCriticNet(
+            self.critic = SimbaCriticNet(
                 features_qf[0], self.simba_num_blocks, 4 * self.n_bellman_iterations, layer_norm, batch_norm_mode
             )
         else:

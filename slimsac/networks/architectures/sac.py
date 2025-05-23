@@ -1,4 +1,4 @@
-from typing import Sequence
+from typing import Sequence, Tuple
 
 import flax.linen as nn
 import jax.numpy as jnp
@@ -14,14 +14,21 @@ class CriticNet(nn.Module):
     batch_norm_mode: str  # choices ("", "bn", "brn")
 
     @nn.compact
-    def __call__(self, x: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
+    def __call__(
+        self,
+        observations: jnp.ndarray,
+        actions: jnp.ndarray,
+        rewards: jnp.array,
+        dones: jnp.array,
+        use_running_average=False,
+    ) -> Tuple[jnp.ndarray, jnp.ndarray]:
         if "bn" in self.batch_norm_mode:
             BN = nn.BatchNorm
         elif "brn" in self.batch_norm_mode:
             BN = BatchRenorm
 
-        x = jnp.squeeze(x)
-        x = jnp.concatenate([x, action], -1)
+        x = jnp.squeeze(observations, -1)
+        x = jnp.concatenate((x, actions), axis=1)
 
         if self.batch_norm_mode in ["bn", "brn"]:
             x = BN(use_running_average=use_running_average)(x)
@@ -35,7 +42,7 @@ class CriticNet(nn.Module):
             if self.batch_norm_mode in ["bn", "brn"]:
                 x = BN(use_running_average=use_running_average)(x)
 
-        return nn.Dense(self.n_heads)(x)
+        return nn.Dense(self.n_heads)(x), rewards
 
 
 class ActorNet(nn.Module):
