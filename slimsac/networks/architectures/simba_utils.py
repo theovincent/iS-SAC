@@ -175,4 +175,5 @@ class HyperCategoricalValue(nn.Module):
         log_prob = nn.log_softmax(value, axis=1)
         value = jnp.sum(jnp.exp(log_prob) * self.bin_values, axis=1)
 
-        return value
+        info = {"log_prob": log_prob}
+        return value, info

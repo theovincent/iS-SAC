@@ -16,23 +16,21 @@ from slimsac.networks.architectures.simba_utils import (
 )
 
 
-def normalize_obs(x, obs_norm, update_stats):
-    obs_mean, obs_var = obs_norm(x, update_stats=update_stats)
+def normalize_obs(x, obs_norm):
+    obs_mean, obs_var = obs_norm(x)
     return (x - obs_mean) / jnp.sqrt(obs_var + 1e-8)
 
 
-def normalize_rewards(rewards, r_norm, dones, gamma, G, G_r_max, normalized_g_max, update_stats):
-    if update_stats:
-        G.value = jnp.mean(gamma * (1 - dones) * G.value + rewards)[..., None]
-        G_r_max.value = jnp.maximum(G_r_max.value, jnp.max(jnp.abs(G.value)))
-    _, r_var = r_norm(G.value, update_stats=update_stats)
-    if rewards is not None:
-        var_denominator = jnp.sqrt(r_var + 1e-8)
-        min_required_denominator = G_r_max.value / normalized_g_max
-        denominator = jnp.maximum(var_denominator, min_required_denominator)
-        return rewards / denominator
+def normalize_rewards(rewards, r_norm, G, G_r_max, normalized_g_max):
+    _, r_var = r_norm(G)
+    var_denominator = jnp.sqrt(r_var + 1e-8)
+    min_required_denominator = G_r_max / normalized_g_max
+    denominator = jnp.maximum(var_denominator, min_required_denominator)
+    return rewards / denominator
 
-    return rewards
+
+def update_mutable_params(params, mutable_stats):
+    return {k: mutable_stats[k] if k in mutable_stats else v for k, v in params.items()}
 
 
 class SimbaCriticNet(nn.Module):
@@ -69,20 +67,20 @@ class SimbaCriticNet(nn.Module):
         self,
         observations: jnp.ndarray,
         actions: jnp.ndarray,
-        rewards: jnp.array,
-        dones: jnp.array,
         use_running_average=False,
-        update_stats=False,
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
         x = jnp.squeeze(observations, -1)
-        x = normalize_obs(x, self.obs_norm, update_stats)
-        x = jnp.concatenate((x, actions), axis=1)
+        x = normalize_obs(x, self.obs_norm)
+        x = jnp.concatenate((x, actions), axis=-1)
         x = self.batch_norm_1(x, use_running_average=use_running_average)
         x = self.embedder(x)
         x = self.encoder(x)
         x = self.batch_norm_2(x, use_running_average=use_running_average)
         x = self.predictor(x)
-        return x, rewards
+        return x
+
+    def update_stats(self, obs, reward, episode_end, gamma):
+        self.obs_norm(obs[None, :], update_stats=True)
 
 
 class SimbaV2Critic(nn.Module):
@@ -91,7 +89,6 @@ class SimbaV2Critic(nn.Module):
     n_heads: int
     layer_norm: bool
     batch_norm_mode: str  # choices ("", "bn", "brn")
-    gamma: float
     c_shift: float = 3.0
     num_bins: int = 101
     normalized_g_max: float = 5.0
@@ -151,23 +148,63 @@ class SimbaV2Critic(nn.Module):
         self,
         observations: jnp.ndarray,
         actions: jnp.ndarray,
-        rewards: jnp.array,
-        dones: jnp.array,
         use_running_average=False,
-        update_stats=False,
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
+        if self.is_initializing():
+            dummy = jnp.zeros((observations.shape[0]), dtype=observations.dtype)
+            self.r_norm(dummy, update_stats=False)
+
         x = jnp.squeeze(observations, -1)
-        x = normalize_obs(x, self.obs_norm, update_stats)
-        rewards = normalize_rewards(
-            rewards, self.r_norm, dones, self.gamma, self.G, self.G_r_max, self.normalized_g_max, update_stats
-        )
-        x = jnp.concatenate((x, actions), axis=1)
+        x = normalize_obs(x, self.obs_norm)
+        x = jnp.concatenate((x, actions), axis=-1)
         x = self.batch_norm_1(x, use_running_average=use_running_average)
         x = self.embedder(x)
         x = self.encoder(x)
         x = self.batch_norm_2(x, use_running_average=use_running_average)
-        x = self.predictor(x)
-        return x, rewards
+        x, info = self.predictor(x)
+        return x, info["log_prob"]
+
+    def update_stats(self, obs, reward, episode_end, gamma):
+        self.obs_norm(obs[None, :], update_stats=True)
+        self.G.value = gamma * (1 - episode_end) * self.G.value + reward
+        self.G_r_max.value = jnp.maximum(self.G_r_max.value, jnp.max(jnp.abs(self.G.value)))
+        self.r_norm(self.G.value[None, :], update_stats=True)
+
+    def loss(self, reward_stats, pred_log_probs, target_log_probs, reward, done, actor_entropy, gamma):
+        reward = normalize_rewards(
+            reward,
+            self.r_norm,
+            reward_stats["G"],
+            reward_stats["G_r_max"],
+            self.normalized_g_max,
+        )
+
+        min_v = -self.normalized_g_max
+        max_v = self.normalized_g_max
+        reward = reward.reshape(-1, 1)
+        done = done.reshape(-1, 1)
+        actor_entropy = actor_entropy.reshape(-1, 1)
+
+        bin_values = jnp.linspace(start=min_v, stop=max_v, num=self.num_bins).reshape(1, -1)
+        target_bin_values = reward + gamma * (bin_values - actor_entropy) * (1.0 - done)
+        target_bin_values = jnp.clip(target_bin_values, min_v, max_v)  # (B, num_bins)
+
+        # update indices
+        b = (target_bin_values - min_v) / ((max_v - min_v) / (self.num_bins - 1))
+        l = jnp.floor(b)
+        l_mask = jax.nn.one_hot(l.reshape(-1), self.num_bins).reshape((-1, self.num_bins, self.num_bins))
+        u = jnp.ceil(b)
+        u_mask = jax.nn.one_hot(u.reshape(-1), self.num_bins).reshape((-1, self.num_bins, self.num_bins))
+
+        # target label
+        _target_probs = jnp.exp(target_log_probs)
+        m_l = (_target_probs * (u + (l == u).astype(jnp.float32) - b)).reshape(-1, self.num_bins, 1)
+        m_u = (_target_probs * (b - l)).reshape((-1, self.num_bins, 1))
+        target_probs = jax.lax.stop_gradient(jnp.sum(m_l * l_mask + m_u * u_mask, axis=1))
+
+        # cross entropy loss
+        loss = -jnp.mean(jnp.sum(target_probs * pred_log_probs, axis=1))
+        return loss
 
 
 class RSNorm(nn.Module):
@@ -194,7 +231,3 @@ class RSNorm(nn.Module):
             mean.value = mean.value + delta * batch_count / tot_count
 
         return jax.lax.stop_gradient(mean.value), jax.lax.stop_gradient(var.value)
-
-
-def update_mutable_params(params, mutable_stats):
-    return {k: mutable_stats[k] if k in mutable_stats else v for k, v in params.items()}

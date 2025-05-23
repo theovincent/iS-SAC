@@ -23,6 +23,8 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
         )
     )
 
+    agent.update_rolling_stats(obs, reward, episode_end)
+
     if episode_end:
         env.reset()
 

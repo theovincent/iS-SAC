@@ -18,17 +18,15 @@ class CriticNet(nn.Module):
         self,
         observations: jnp.ndarray,
         actions: jnp.ndarray,
-        rewards: jnp.array,
-        dones: jnp.array,
         use_running_average=False,
-    ) -> Tuple[jnp.ndarray, jnp.ndarray]:
+    ) -> jnp.ndarray:
         if "bn" in self.batch_norm_mode:
             BN = nn.BatchNorm
         elif "brn" in self.batch_norm_mode:
             BN = BatchRenorm
 
         x = jnp.squeeze(observations, -1)
-        x = jnp.concatenate((x, actions), axis=1)
+        x = jnp.concatenate((x, actions), axis=-1)
 
         if self.batch_norm_mode in ["bn", "brn"]:
             x = BN(use_running_average=use_running_average)(x)
@@ -42,7 +40,10 @@ class CriticNet(nn.Module):
             if self.batch_norm_mode in ["bn", "brn"]:
                 x = BN(use_running_average=use_running_average)(x)
 
-        return nn.Dense(self.n_heads)(x), rewards
+        return nn.Dense(self.n_heads)(x)
+
+    def update_stats(self, obs, reward, episode_end, gamma):
+        pass
 
 
 class ActorNet(nn.Module):
