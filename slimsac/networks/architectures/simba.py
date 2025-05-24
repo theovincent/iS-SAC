@@ -85,7 +85,7 @@ class SimbaCriticNet(nn.Module):
     def after_critic_update(self, critic_params):
         return critic_params
 
-    def update_stats(self, obs, current_return):
+    def update_rolling_stats(self, obs, current_return):
         self.obs_norm(obs, update_stats=True)
 
 
@@ -176,10 +176,10 @@ class SimbaV2Critic(nn.Module):
         )
         return new_params
 
-    def update_stats(self, obs, current_return):
+    def update_rolling_stats(self, obs, current_return):
         self.obs_norm(obs, update_stats=True)
-        self.current_return_max.value = jnp.maximum(self.current_return_max.value, jnp.max(jnp.abs(current_return)))
         self.r_norm(current_return, update_stats=True)
+        self.current_return_max.value = jnp.maximum(self.current_return_max.value, jnp.max(jnp.abs(current_return)))
 
     def loss(self, reward_stats, pred_log_probs, target_log_probs, reward, done, actor_entropy, gamma):
         reward = normalize_rewards(

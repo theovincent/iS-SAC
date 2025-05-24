@@ -249,7 +249,9 @@ class SAC:
     @partial(jax.jit, static_argnames="self")
     def _update_rolling_stats(self, critic_params, obs, current_return):
         _, update = jax.vmap(
-            partial(self.critic.apply, method=self.critic.update_stats, mutable=["running_stats", "reward_stats"]),
+            partial(
+                self.critic.apply, method=self.critic.update_rolling_stats, mutable=["running_stats", "reward_stats"]
+            ),
             in_axes=(0, None, None),
         )(critic_params, obs, current_return)
         return update

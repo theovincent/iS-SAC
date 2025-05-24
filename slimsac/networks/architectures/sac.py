@@ -45,7 +45,7 @@ class CriticNet(nn.Module):
     def after_critic_update(self, critic_params):
         return critic_params
 
-    def update_stats(self, obs, current_return):
+    def update_rolling_stats(self, obs, current_return):
         pass
 
 
