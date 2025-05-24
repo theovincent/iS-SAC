@@ -23,11 +23,11 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
         )
     )
 
-    # if rb.add_count > 0:
-    #     last_element = rb.latest()
-    #     obs = jnp.expand_dims(last_element.state.squeeze(-1), 0)
-    #     current_return = jnp.expand_dims(last_element.current_return, 0)
-    #     agent.update_rolling_stats(obs, current_return)
+    if rb.add_count > 0:
+        last_element = rb.latest()
+        obs = jnp.expand_dims(last_element.state.squeeze(-1), 0)
+        current_return = jnp.expand_dims(last_element.current_return, 0)
+        agent.update_rolling_stats(obs, current_return)
 
     if episode_end:
         env.reset()
