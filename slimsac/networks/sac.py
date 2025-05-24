@@ -198,6 +198,11 @@ class SAC:
 
     def categorical_loss(self, critic_params, all_q_values_double, all_infos, actor_entropy, samples):
 
+        min_indices = all_q_values_double[1].argmin(axis=1)
+        next_log_prob_double = all_infos[1]["log_prob"]
+        next_log_prob = next_log_prob_double[jnp.arange(next_log_prob_double.shape[0]), min_indices]
+        all_infos[1]["log_prob"] = next_log_prob[:, None, :].repeat(2, axis=1)
+
         loss = jax.vmap(
             partial(self.critic.apply, method=self.critic.loss), in_axes=(0, 0, 1, 1, None, None, None, None)
         )(
