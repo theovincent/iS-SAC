@@ -246,7 +246,9 @@ class SAC:
         return self.actor.apply(actor_params, state, noise_key=key)[0]
 
     def update_rolling_stats(self, obs, reward, episode_end):
-        self.critic_params = self._update_rolling_stats(self.critic_params, obs, reward, episode_end)
+        update = self._update_rolling_stats(self.critic_params, obs, reward, episode_end)
+        self.critic_params = update_mutable_params(self.critic_params, update)
+        self.critic_target_params = update_mutable_params(self.critic_target_params, update)
 
     @partial(jax.jit, static_argnames="self")
     def _update_rolling_stats(self, critic_params, obs, reward, episode_end):
@@ -254,8 +256,7 @@ class SAC:
             partial(self.critic.apply, method=self.critic.update_stats, mutable=["running_stats", "reward_stats"]),
             in_axes=(0, None, None, None, None),
         )(critic_params, obs, reward, episode_end, self.gamma)
-        critic_params = update_mutable_params(critic_params, update)
-        return critic_params
+        return update
 
     def get_logs(self):
         logs = {
