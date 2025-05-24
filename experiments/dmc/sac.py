@@ -45,7 +45,6 @@ def run(argvs=sys.argv[1:]):
         env.action_dim,
         learning_rate=p["learning_rate"],
         gamma=p["gamma"],
-        batch_size=p["batch_size"],
         update_horizon=p["update_horizon"],
         data_to_update=p["data_to_update"],
         tau=p["tau"],

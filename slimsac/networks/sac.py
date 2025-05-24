@@ -21,7 +21,6 @@ class SAC:
         action_dim,
         learning_rate: float,
         gamma: float,
-        batch_size: int,
         update_horizon: int,
         data_to_update: int,
         tau: float,
@@ -34,15 +33,19 @@ class SAC:
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
 
-        obs = jnp.zeros((batch_size, observation_dim, 1), dtype=jnp.float32)
-        actions = jnp.zeros((batch_size, action_dim), dtype=jnp.float32)
+        obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
+        actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
 
         self.loss_function = self.l2_loss
         # Critic (2 Q networks)
         if simba_mode == "v1":
-            self.critic = SimbaCriticNet(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
+            self.critic = SimbaCriticNet(
+                features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode, observation_dim
+            )
         elif simba_mode == "v2":
-            self.critic = SimbaV2Critic(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
+            self.critic = SimbaV2Critic(
+                features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode, observation_dim
+            )
             self.loss_function = self.categorical_loss
         else:
             self.critic = CriticNet(features_qf, 1, layer_norm, batch_norm_mode)
@@ -238,17 +241,17 @@ class SAC:
     def sample_action(self, state, actor_params, key=None):
         return self.actor.apply(actor_params, state, noise_key=key)[0]
 
-    def update_rolling_stats(self, obs, reward, episode_end):
-        update = self._update_rolling_stats(self.critic_params, obs, reward, episode_end)
+    def update_rolling_stats(self, obs, current_return):
+        update = self._update_rolling_stats(self.critic_params, obs, current_return)
         self.critic_params = update_mutable_params(self.critic_params, update)
         self.critic_target_params = update_mutable_params(self.critic_target_params, update)
 
     @partial(jax.jit, static_argnames="self")
-    def _update_rolling_stats(self, critic_params, obs, reward, episode_end):
+    def _update_rolling_stats(self, critic_params, obs, current_return):
         _, update = jax.vmap(
             partial(self.critic.apply, method=self.critic.update_stats, mutable=["running_stats", "reward_stats"]),
-            in_axes=(0, None, None, None, None),
-        )(critic_params, obs, reward, episode_end, self.gamma)
+            in_axes=(0, None, None),
+        )(critic_params, obs, current_return)
         return update
 
     def get_logs(self):

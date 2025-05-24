@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Tuple, Dict, Any
+from typing import Tuple, Dict, Any, Optional
 
 import flax.linen as nn
 import jax.numpy as jnp
@@ -19,14 +19,14 @@ from slimsac.networks.architectures.simba_utils import (
 
 
 def normalize_obs(x, obs_norm):
-    obs_mean, obs_var = obs_norm(x)
+    obs_mean, obs_var = obs_norm()
     return (x - obs_mean) / jnp.sqrt(obs_var + 1e-8)
 
 
-def normalize_rewards(rewards, r_norm, G, G_r_max, normalized_g_max):
-    _, r_var = r_norm(G)
+def normalize_rewards(rewards, r_norm, current_return_max, normalized_g_max):
+    _, r_var = r_norm()
     var_denominator = jnp.sqrt(r_var + 1e-8)
-    min_required_denominator = G_r_max / normalized_g_max
+    min_required_denominator = current_return_max / normalized_g_max
     denominator = jnp.maximum(var_denominator, min_required_denominator)
     return rewards / denominator
 
@@ -41,6 +41,7 @@ class SimbaCriticNet(nn.Module):
     n_heads: int
     layer_norm: bool
     batch_norm_mode: str  # choices ("", "bn", "brn")
+    observation_dim: int
 
     def setup(self):
         # taken from SimBaV2
@@ -63,7 +64,7 @@ class SimbaCriticNet(nn.Module):
 
         self.batch_norm_1 = BN()
         self.batch_norm_2 = BN()
-        self.obs_norm = RSNorm()
+        self.obs_norm = RSNorm(self.observation_dim)
 
     def __call__(
         self,
@@ -84,8 +85,8 @@ class SimbaCriticNet(nn.Module):
     def after_critic_update(self, critic_params):
         return critic_params
 
-    def update_stats(self, obs, reward, episode_end, gamma):
-        self.obs_norm(obs[None, :], update_stats=True)
+    def update_stats(self, obs, current_return):
+        self.obs_norm(obs, update_stats=True)
 
 
 class SimbaV2Critic(nn.Module):
@@ -94,6 +95,7 @@ class SimbaV2Critic(nn.Module):
     n_heads: int
     layer_norm: bool
     batch_norm_mode: str  # choices ("", "bn", "brn")
+    observation_dim: int
     c_shift: float = 3.0
     num_bins: int = 101
     normalized_g_max: float = 5.0
@@ -143,11 +145,12 @@ class SimbaV2Critic(nn.Module):
 
         self.batch_norm_1 = BN()
         self.batch_norm_2 = BN()
-        self.obs_norm = RSNorm()
-        self.r_norm = RSNorm()
+        self.obs_norm = RSNorm(self.observation_dim)
+        self.r_norm = RSNorm(1)
 
-        self.G = self.variable("reward_stats", "G", lambda: jnp.zeros((1,), dtype=jnp.float32))
-        self.G_r_max = self.variable("reward_stats", "G_r_max", lambda: jnp.array(0.0, dtype=jnp.float32))
+        self.current_return_max = self.variable(
+            "reward_stats", "current_return_max", lambda: jnp.array(0.0, dtype=jnp.float32)
+        )
 
     def __call__(
         self,
@@ -156,9 +159,7 @@ class SimbaV2Critic(nn.Module):
         use_running_average=False,
     ) -> Tuple[jnp.ndarray, Dict[str, Any]]:
         if self.is_initializing():
-            dummy = jnp.zeros((1,), dtype=observations.dtype)
-            self.r_norm(dummy, update_stats=False)
-
+            self.r_norm(jnp.zeros((1,)), update_stats=False)
         x = jnp.squeeze(observations, -1)
         x = normalize_obs(x, self.obs_norm)
         x = jnp.concatenate((x, actions), axis=-1)
@@ -175,18 +176,16 @@ class SimbaV2Critic(nn.Module):
         )
         return new_params
 
-    def update_stats(self, obs, reward, episode_end, gamma):
-        self.obs_norm(obs[None, :], update_stats=True)
-        self.G.value = gamma * (1 - episode_end) * self.G.value + reward
-        self.G_r_max.value = jnp.maximum(self.G_r_max.value, jnp.max(jnp.abs(self.G.value)))
-        self.r_norm(self.G.value, update_stats=True)
+    def update_stats(self, obs, current_return):
+        self.obs_norm(obs, update_stats=True)
+        self.current_return_max.value = jnp.maximum(self.current_return_max.value, jnp.max(jnp.abs(current_return)))
+        self.r_norm(current_return, update_stats=True)
 
     def loss(self, reward_stats, pred_log_probs, target_log_probs, reward, done, actor_entropy, gamma):
         reward = normalize_rewards(
             reward,
             self.r_norm,
-            reward_stats["G"],
-            reward_stats["G_r_max"],
+            reward_stats["current_return_max"],
             self.normalized_g_max,
         )
 
@@ -219,26 +218,30 @@ class SimbaV2Critic(nn.Module):
 
 
 class RSNorm(nn.Module):
+    feature_dim: int
+
+    def setup(self):
+        self.mean = self.variable("running_stats", "mean", lambda: jnp.zeros((self.feature_dim,), dtype=jnp.float32))
+        self.var = self.variable("running_stats", "var", lambda: jnp.ones((self.feature_dim,), dtype=jnp.float32))
+        self.count = self.variable("running_stats", "count", lambda: jnp.array(0.0, dtype=jnp.float32))
 
     @nn.compact
-    def __call__(self, x: jnp.ndarray, update_stats=False) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        feature_dim = x.shape[-1]
-
-        mean = self.variable("running_stats", "mean", lambda: jnp.zeros((feature_dim,), dtype=x.dtype))
-        var = self.variable("running_stats", "var", lambda: jnp.ones((feature_dim,), dtype=x.dtype))
-        count = self.variable("running_stats", "count", lambda: jnp.array(0.0, dtype=jnp.float32))
-
-        if update_stats:
+    def __call__(self, x: Optional[jnp.ndarray] = None, update_stats=False) -> Tuple[jnp.ndarray, jnp.ndarray]:
+        if update_stats and x is not None:
             batch_mean = jnp.mean(x, 0)
             batch_var = jnp.var(x, 0)
             batch_count = x.shape[0]
 
-            delta = batch_mean - mean.value
-            tot_count = count.value + batch_count
-            m2 = var.value * count.value + batch_var * batch_count + delta**2 * count.value * batch_count / tot_count
+            delta = batch_mean - self.mean.value
+            tot_count = self.count.value + batch_count
+            m2 = (
+                self.var.value * self.count.value
+                + batch_var * batch_count
+                + delta**2 * self.count.value * batch_count / tot_count
+            )
 
-            var.value = m2 / tot_count
-            count.value = tot_count
-            mean.value = mean.value + delta * batch_count / tot_count
+            self.var.value = m2 / tot_count
+            self.count.value = tot_count
+            self.mean.value = self.mean.value + delta * batch_count / tot_count
 
-        return jax.lax.stop_gradient(mean.value), jax.lax.stop_gradient(var.value)
+        return jax.lax.stop_gradient(self.mean.value), jax.lax.stop_gradient(self.var.value)
