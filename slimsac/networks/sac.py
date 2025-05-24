@@ -144,7 +144,9 @@ class SAC:
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         # Update critic target
-        critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
+        critic_target_params = critic_target_params.replace(
+            params=optax.incremental_update(critic_params.params, critic_target_params.params, self.tau)
+        )
 
         # Update batch_stats
         critic_params = update_mutable_params(critic_params, batch_stats)
