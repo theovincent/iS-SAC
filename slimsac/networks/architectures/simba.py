@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Tuple
+from typing import Tuple, Dict, Any
 
 import flax.linen as nn
 import jax.numpy as jnp
@@ -70,7 +70,7 @@ class SimbaCriticNet(nn.Module):
         observations: jnp.ndarray,
         actions: jnp.ndarray,
         use_running_average=False,
-    ) -> Tuple[jnp.ndarray, jnp.ndarray]:
+    ) -> Tuple[jnp.ndarray, Dict[str, Any]]:
         x = jnp.squeeze(observations, -1)
         x = normalize_obs(x, self.obs_norm)
         x = jnp.concatenate((x, actions), axis=-1)
@@ -79,7 +79,7 @@ class SimbaCriticNet(nn.Module):
         x = self.encoder(x)
         x = self.batch_norm_2(x, use_running_average=use_running_average)
         x = self.predictor(x)
-        return x
+        return x, {}
 
     def after_critic_update(self, critic_params):
         return critic_params
@@ -154,7 +154,7 @@ class SimbaV2Critic(nn.Module):
         observations: jnp.ndarray,
         actions: jnp.ndarray,
         use_running_average=False,
-    ) -> Tuple[jnp.ndarray, jnp.ndarray]:
+    ) -> Tuple[jnp.ndarray, Dict[str, Any]]:
         if self.is_initializing():
             dummy = jnp.zeros((1,), dtype=observations.dtype)
             self.r_norm(dummy, update_stats=False)
@@ -167,7 +167,7 @@ class SimbaV2Critic(nn.Module):
         x = self.encoder(x)
         x = self.batch_norm_2(x, use_running_average=use_running_average)
         x, info = self.predictor(x)
-        return x, info["log_prob"]
+        return x, info
 
     def after_critic_update(self, critic_params):
         new_params = tree_map_until_match(

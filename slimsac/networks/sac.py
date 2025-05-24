@@ -37,13 +37,13 @@ class SAC:
         obs = jnp.zeros((batch_size, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((batch_size, action_dim), dtype=jnp.float32)
 
-        self.critic_loss_on_batch = self.l2_loss
+        self.loss_function = self.l2_loss
         # Critic (2 Q networks)
         if simba_mode == "v1":
             self.critic = SimbaCriticNet(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
         elif simba_mode == "v2":
             self.critic = SimbaV2Critic(features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode)
-            self.critic_loss_on_batch = self.categorical_loss
+            self.loss_function = self.categorical_loss
         else:
             self.critic = CriticNet(features_qf, 1, layer_norm, batch_norm_mode)
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
@@ -172,69 +172,62 @@ class SAC:
     def entropy_loss(self, log_ent_coef, entropy):
         return jnp.exp(log_ent_coef) * (entropy - self.target_entropy)
 
-    def categorical_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
+    def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
+        actor_entropy = jnp.exp(log_ent_coef) * next_log_probs
 
         # shape (batch_size, 2) | (2, batch_stats)
-        (q_values, q_log_probs), batch_stats = jax.vmap(
+        (q_values, q_info), batch_stats = jax.vmap(
             partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None), out_axes=(1, 0)
         )(critic_params, samples.state, samples.action)
 
         # shape (batch_size, 2)
-        next_q_values_double, next_q_log_probs = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+        next_q_values_double, next_q_info = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_target_params, samples.next_state, next_actions, True
         )
+
+        all_q_values_double = jnp.stack([q_values, next_q_values_double], axis=0)
+        all_infos = [q_info, next_q_info]
+
+        loss = self.loss_function(critic_params, all_q_values_double, all_infos, actor_entropy, samples)
+        return loss.mean(), batch_stats
+
+    def categorical_loss(self, critic_params, all_q_values_double, all_infos, actor_entropy, samples):
 
         loss = jax.vmap(
             partial(self.critic.apply, method=self.critic.loss), in_axes=(0, 0, 1, 1, None, None, None, None)
         )(
             critic_params,
             critic_params["reward_stats"],
-            q_log_probs,
-            next_q_log_probs,
+            all_infos[0]["log_prob"],
+            all_infos[1]["log_prob"],
             samples.reward,
             samples.is_terminal,
-            jnp.exp(log_ent_coef) * next_log_probs,
+            actor_entropy,
             self.gamma**self.update_horizon,
         )
 
-        return loss.mean(), batch_stats
+        return loss
 
-    def l2_loss(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
-        next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
-
-        # shape (batch_size, 2) | (2, batch_stats)
-        q_values, batch_stats = jax.vmap(
-            partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None), out_axes=(1, 0)
-        )(critic_params, samples.state, samples.action)
-
-        # shape (batch_size, 2)
-        next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
-            critic_target_params, samples.next_state, next_actions, True
-        )
-        next_q_values = jnp.min(next_q_values_double, axis=1)
-        targets_ = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
-        # shape (batch_size, 2)
+    def l2_loss(self, critic_params, all_q_values_double, all_infos, actor_entropy, samples):
+        next_q_values = jnp.min(all_q_values_double[1], axis=1)
+        targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         targets = jnp.repeat(targets_[:, jnp.newaxis], 2, axis=1)
+        return jnp.square(all_q_values_double[0] - targets)
 
-        td_losses = jnp.square(q_values - targets)
-        return td_losses.mean(), batch_stats
-
-    def compute_target(self, sample: ReplayElement, next_q_value: jax.Array, entropy_coef, next_log_prob):
+    def compute_target(self, sample: ReplayElement, next_q_value: jax.Array, actor_entropy):
         # shape of next_q_values (batch_size)
         return sample.reward + (1 - sample.is_terminal) * (self.gamma**self.update_horizon) * (
-            next_q_value - entropy_coef * next_log_prob
+            next_q_value - actor_entropy
         )
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
         actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=key)
 
         # shape (batch_size, 2)
-        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+        q_value_double, _ = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_params, samples.state, actions, True
         )
-        if self.simba_mode == "v2":
-            q_value_double = q_value_double[0]
         # shape (batch_size)
         q_values = jnp.min(q_value_double, axis=1)
 

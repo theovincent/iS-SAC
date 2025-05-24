@@ -1,4 +1,4 @@
-from typing import Sequence, Tuple
+from typing import Sequence, Tuple, Dict, Any
 
 import flax.linen as nn
 import jax.numpy as jnp
@@ -19,7 +19,7 @@ class CriticNet(nn.Module):
         observations: jnp.ndarray,
         actions: jnp.ndarray,
         use_running_average=False,
-    ) -> jnp.ndarray:
+    ) -> Tuple[jnp.ndarray, Dict[str, Any]]:
         if "bn" in self.batch_norm_mode:
             BN = nn.BatchNorm
         elif "brn" in self.batch_norm_mode:
@@ -40,7 +40,7 @@ class CriticNet(nn.Module):
             if self.batch_norm_mode in ["bn", "brn"]:
                 x = BN(use_running_average=use_running_average)(x)
 
-        return nn.Dense(self.n_heads)(x)
+        return nn.Dense(self.n_heads)(x), {}
 
     def after_critic_update(self, critic_params):
         return critic_params
