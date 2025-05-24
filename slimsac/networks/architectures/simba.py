@@ -13,6 +13,8 @@ from slimsac.networks.architectures.simba_utils import (
     HyperEmbedder,
     HyperLERPBlock,
     HyperCategoricalValue,
+    tree_map_until_match,
+    l2normalize_layer,
 )
 
 
@@ -78,6 +80,9 @@ class SimbaCriticNet(nn.Module):
         x = self.batch_norm_2(x, use_running_average=use_running_average)
         x = self.predictor(x)
         return x
+
+    def after_critic_update(self, critic_params):
+        return critic_params
 
     def update_stats(self, obs, reward, episode_end, gamma):
         self.obs_norm(obs[None, :], update_stats=True)
@@ -163,6 +168,12 @@ class SimbaV2Critic(nn.Module):
         x = self.batch_norm_2(x, use_running_average=use_running_average)
         x, info = self.predictor(x)
         return x, info["log_prob"]
+
+    def after_critic_update(self, critic_params):
+        new_params = tree_map_until_match(
+            f=lambda x: l2normalize_layer(x), tree=critic_params, target_re="hyper_dense", keep_values=True
+        )
+        return new_params
 
     def update_stats(self, obs, reward, episode_end, gamma):
         self.obs_norm(obs[None, :], update_stats=True)

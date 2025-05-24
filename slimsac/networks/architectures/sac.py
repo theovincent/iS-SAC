@@ -42,6 +42,9 @@ class CriticNet(nn.Module):
 
         return nn.Dense(self.n_heads)(x)
 
+    def after_critic_update(self, critic_params):
+        return critic_params
+
     def update_stats(self, obs, reward, episode_end, gamma):
         pass
 
