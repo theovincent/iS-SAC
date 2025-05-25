@@ -21,7 +21,9 @@ def l2normalize_layer(tree):
     """
     if len(tree["kernel"].shape) == 2:
         axis = 0
-    elif len(tree["kernel"].shape) == 3:
+    elif len(tree["kernel"].shape) == 3:  # check if 3 because of double q or heads
+        axis = 1
+    elif len(tree["kernel"].shape) == 4:
         axis = 1
     else:
         raise ValueError
@@ -85,14 +87,13 @@ class PreLNResidualBlock(nn.Module):
 
 
 class LinearCritic(nn.Module):
-    n_heads: int = 1
-
     def setup(self):
-        self.w = nn.Dense(self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))
+        self.w = nn.Dense(1, kernel_init=nn.initializers.orthogonal(1.0))
 
     def __call__(self, x: jnp.ndarray) -> jnp.ndarray:
-        value = self.w(x)
-        return value
+        value = self.w(x).squeeze(-1)
+        info = {}
+        return value, info
 
 
 class HyperDense(nn.Module):
@@ -208,13 +209,12 @@ class HyperCategoricalValue(nn.Module):
     max_v: float
     scaler_init: float
     scaler_scale: float
-    n_heads: int = 1
 
     def setup(self):
         self.w1 = HyperDense(self.hidden_dim)
         self.scaler = Scaler(self.hidden_dim, self.scaler_init, self.scaler_scale)
-        self.w2 = HyperDense(self.num_bins * self.n_heads)
-        self.bias = self.param("value_bias", nn.initializers.zeros, (self.num_bins * self.n_heads,))
+        self.w2 = HyperDense(self.num_bins)
+        self.bias = self.param("value_bias", nn.initializers.zeros, (self.num_bins,))
         self.bin_values = jnp.linspace(start=self.min_v, stop=self.max_v, num=self.num_bins).reshape(1, -1)
 
     def __call__(
@@ -224,11 +224,10 @@ class HyperCategoricalValue(nn.Module):
         value = self.w1(x)
         value = self.scaler(value)
         value = self.w2(value) + self.bias
-        value = value.reshape(value.shape[0], self.num_bins, self.n_heads)
 
         # return log probability of bins
         log_prob = nn.log_softmax(value, axis=1)
-        value = jnp.sum(jnp.exp(log_prob) * jnp.repeat(self.bin_values[..., None], self.n_heads, axis=-1), axis=1)
+        value = jnp.sum(jnp.exp(log_prob) * self.bin_values, axis=1)
 
         info = {"log_prob": log_prob}
         return value, info

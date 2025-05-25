@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 from typing import Tuple, Dict, Any, Optional
 
 import flax.linen as nn
@@ -52,7 +53,14 @@ class SimbaCriticNet(nn.Module):
                 nn.LayerNorm(),
             ]
         )
-        self.predictor = LinearCritic(self.n_heads)
+        self.predictor = nn.vmap(
+            LinearCritic,
+            variable_axes={"params": -1},
+            split_rngs={"params": True},
+            in_axes=None,
+            out_axes=-1,
+            axis_size=self.n_heads,
+        )()
 
         # own additions
         if "bn" in self.batch_norm_mode:
@@ -79,8 +87,8 @@ class SimbaCriticNet(nn.Module):
         x = self.embedder(x)
         x = self.encoder(x)
         x = self.batch_norm_2(x, use_running_average=use_running_average)
-        x = self.predictor(x)
-        return x, {}
+        x, info = self.predictor(x)
+        return x, info
 
     def after_critic_update(self, critic_params):
         return critic_params
@@ -126,15 +134,22 @@ class SimbaV2Critic(nn.Module):
             ]
         )
 
-        self.predictor = HyperCategoricalValue(
-            hidden_dim=self.hidden_dim,
-            num_bins=self.num_bins,
-            min_v=-self.normalized_g_max,
-            max_v=self.normalized_g_max,
-            scaler_init=1.0,
-            scaler_scale=1.0,
-            n_heads=self.n_heads,
-        )
+        self.predictor = nn.vmap(
+            functools.partial(
+                HyperCategoricalValue,
+                hidden_dim=self.hidden_dim,
+                num_bins=self.num_bins,
+                min_v=-self.normalized_g_max,
+                max_v=self.normalized_g_max,
+                scaler_init=1.0,
+                scaler_scale=1.0,
+            ),
+            variable_axes={"params": -1},
+            split_rngs={"params": True},
+            in_axes=None,
+            out_axes=-1,
+            axis_size=self.n_heads,
+        )()
 
         # own additions
         if "bn" in self.batch_norm_mode:

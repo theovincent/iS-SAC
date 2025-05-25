@@ -46,16 +46,16 @@ class iSSAC:
             self.critic = SimbaCriticNet(
                 features_qf[0], simba_num_blocks, n_heads, layer_norm, batch_norm_mode, observation_dim
             )
-            self.last_layer_path = [["params", "predictor"]]
+            self.last_layer_path = ["params", "predictor"]
         elif simba_mode == "v2":
             self.critic = SimbaV2Critic(
                 features_qf[0], simba_num_blocks, n_heads, layer_norm, batch_norm_mode, observation_dim
             )
             self.loss_function = self.categorical_loss
-            self.last_layer_path = [["params", "predictor", "w2"], ["params", "predictor", "value_bias"]]
+            self.last_layer_path = ["params", "predictor"]
         else:
             self.critic = CriticNet(features_qf, n_heads, layer_norm, batch_norm_mode)
-            self.last_layer_path = [["params", f"Dense_{len(features_qf)}"]]
+            self.last_layer_path = ["params", f"Dense_{len(features_qf)}"]
 
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
             jax.random.split(critic_key, 2), obs, actions
@@ -279,10 +279,11 @@ class iSSAC:
     @partial(jax.jit, static_argnames="self")
     def soft_shift_params(self, params):
         n = self.n_bellman_iterations + 1
+
         def update(a):
             *rest, size = a.shape
             blocks = a.reshape(*rest, n, size // n)
-            mixed = (1 - self.tau) * blocks[..., :n - 1, :] + self.tau * blocks[..., 1:, :]
+            mixed = (1 - self.tau) * blocks[..., : n - 1, :] + self.tau * blocks[..., 1:, :]
             last = blocks[..., -1:, :]
             return jnp.concatenate([mixed, last], axis=-2).reshape(*rest, size)
 
@@ -292,10 +293,7 @@ class iSSAC:
             k, *rest = keys
             return {**d, k: walk(d[k], rest)}
 
-        out = params
-        for path in self.last_layer_path:
-            out = walk(out, path)
-        return out
+        return walk(params, self.last_layer_path)
 
     def get_logs(self):
         logs = {
