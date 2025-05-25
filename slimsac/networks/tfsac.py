@@ -123,7 +123,7 @@ class TFSAC:
         batch_samples,
         update_key,
     ):
-        critic_key, actor_key = jax.random.split(update_key, 2)
+        critic_key, actor_key = jax.random.split(update_key)
 
         # Update critic
         (critic_loss, batch_stats), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
