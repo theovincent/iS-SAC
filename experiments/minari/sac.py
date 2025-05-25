@@ -8,7 +8,7 @@ import jax
 
 from experiments.base.sac import train_offline
 from experiments.base.utils import prepare_logs
-from slimsac.environments.minari import Minari
+from slimsac.environments.minari_env import Minari
 from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
