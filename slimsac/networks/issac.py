@@ -46,7 +46,7 @@ class iSSAC:
             self.critic = SimbaCriticNet(
                 features_qf[0], simba_num_blocks, n_heads, layer_norm, batch_norm_mode, observation_dim
             )
-            self.last_layer_path = ["params", "predictor"]
+            self.last_layer_path = [["params", "predictor"]]
         elif simba_mode == "v2":
             self.critic = SimbaV2Critic(
                 features_qf[0], simba_num_blocks, n_heads, layer_norm, batch_norm_mode, observation_dim
@@ -55,7 +55,7 @@ class iSSAC:
             self.last_layer_path = [["params", "predictor", "w2"], ["params", "predictor", "value_bias"]]
         else:
             self.critic = CriticNet(features_qf, n_heads, layer_norm, batch_norm_mode)
-            self.last_layer_path = ["params", f"Dense_{len(features_qf)}"]
+            self.last_layer_path = [["params", f"Dense_{len(features_qf)}"]]
 
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
             jax.random.split(critic_key, 2), obs, actions
