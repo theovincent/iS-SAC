@@ -109,9 +109,7 @@ def train_offline(
             }
 
             try:
-                log_data["performances/eval_reward_normalised"] = (
-                    eval_env.get_normalized_score(eval_mean_reward)
-                )
+                log_data["performances/eval_reward_normalised"] = eval_env.get_normalized_score(eval_mean_reward)
             except ValueError:
                 pass
 
