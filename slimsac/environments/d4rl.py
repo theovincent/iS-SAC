@@ -5,7 +5,7 @@ import minari
 class D4RL:
     def __init__(self, task_name, seed):
         self.rng = np.random.default_rng(seed)
-        self.transitions, self.dataset = load_minari_dataset("D4RL/" + task_name)
+        self.transitions, self.dataset = load_minari_dataset(task_name)
         self.env = self.dataset.recover_environment(eval_env=True)
         self.observation_dim = self.env.observation_space.shape[0]
         self.action_dim = self.env.action_space.shape[0]
