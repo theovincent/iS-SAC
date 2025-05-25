@@ -133,6 +133,7 @@ class SimbaV2Critic(nn.Module):
             max_v=self.normalized_g_max,
             scaler_init=1.0,
             scaler_scale=1.0,
+            n_heads=self.n_heads,
         )
 
         # own additions

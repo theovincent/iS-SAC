@@ -40,7 +40,7 @@ class CriticNet(nn.Module):
             if self.batch_norm_mode in ["bn", "brn"]:
                 x = BN(use_running_average=use_running_average)(x)
 
-        return nn.Dense(self.n_heads)(x).squeeze(-1), {}
+        return nn.Dense(self.n_heads)(x), {}
 
     def after_critic_update(self, critic_params):
         return critic_params

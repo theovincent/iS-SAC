@@ -91,7 +91,7 @@ class LinearCritic(nn.Module):
         self.w = nn.Dense(self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))
 
     def __call__(self, x: jnp.ndarray) -> jnp.ndarray:
-        value = self.w(x).squeeze(-1)
+        value = self.w(x)
         return value
 
 
@@ -208,12 +208,13 @@ class HyperCategoricalValue(nn.Module):
     max_v: float
     scaler_init: float
     scaler_scale: float
+    n_heads: int = 1
 
     def setup(self):
         self.w1 = HyperDense(self.hidden_dim)
         self.scaler = Scaler(self.hidden_dim, self.scaler_init, self.scaler_scale)
-        self.w2 = HyperDense(self.num_bins)
-        self.bias = self.param("value_bias", nn.initializers.zeros, (self.num_bins,))
+        self.w2 = HyperDense(self.num_bins * self.n_heads)
+        self.bias = self.param("value_bias", nn.initializers.zeros, (self.num_bins * self.n_heads,))
         self.bin_values = jnp.linspace(start=self.min_v, stop=self.max_v, num=self.num_bins).reshape(1, -1)
 
     def __call__(
@@ -223,10 +224,11 @@ class HyperCategoricalValue(nn.Module):
         value = self.w1(x)
         value = self.scaler(value)
         value = self.w2(value) + self.bias
+        value = value.reshape(value.shape[0], self.num_bins, self.n_heads)
 
         # return log probability of bins
         log_prob = nn.log_softmax(value, axis=1)
-        value = jnp.sum(jnp.exp(log_prob) * self.bin_values, axis=1)
+        value = jnp.sum(jnp.exp(log_prob) * jnp.repeat(self.bin_values[..., None], self.n_heads, axis=-1), axis=1)
 
         info = {"log_prob": log_prob}
         return value, info

@@ -182,35 +182,38 @@ class SAC:
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
         actor_entropy = jnp.exp(log_ent_coef) * next_log_probs
 
-        # shape (batch_size, 2) | (2, batch_stats)
+        # shape (batch_size, 2, 1)
         (q_values, q_info), batch_stats = jax.vmap(
             partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None), out_axes=(1, 0)
         )(critic_params, samples.state, samples.action)
 
-        # shape (batch_size, 2)
+        # shape (batch_size, 2, 1)
         next_q_values_double, next_q_info = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_target_params, samples.next_state, next_actions, True
         )
 
+        # shape (2, batch_size, 2, 1)
         all_q_values_double = jnp.stack([q_values, next_q_values_double], axis=0)
-        all_infos = [q_info, next_q_info]
+        all_infos = jax.tree_util.tree_map(lambda x, y: jnp.stack([x, y], axis=0), q_info, next_q_info)
 
-        loss = self.loss_function(critic_params, all_q_values_double, all_infos, actor_entropy, samples)
+        loss = jax.vmap(self.loss_function, in_axes=(None, -1, -1, None, None))(
+            critic_params, all_q_values_double, all_infos, actor_entropy, samples
+        )
         return loss.mean(), batch_stats
 
     def categorical_loss(self, critic_params, all_q_values_double, all_infos, actor_entropy, samples):
 
         min_indices = all_q_values_double[1].argmin(axis=1)
-        next_log_prob = all_infos[1]["log_prob"][jnp.arange(min_indices.shape[0]), min_indices]
-        all_infos[1]["log_prob"] = next_log_prob[:, None, :].repeat(2, axis=1)
+        next_log_prob = all_infos["log_prob"][1][jnp.arange(min_indices.shape[0]), min_indices]
+        next_log_prob = next_log_prob[:, None, :].repeat(2, axis=1)
 
         loss = jax.vmap(
             partial(self.critic.apply, method=self.critic.loss), in_axes=(0, 0, 1, 1, None, None, None, None)
         )(
             critic_params,
             critic_params["reward_stats"],
-            all_infos[0]["log_prob"],
-            all_infos[1]["log_prob"],
+            all_infos["log_prob"][0],
+            next_log_prob,
             samples.reward,
             samples.is_terminal,
             actor_entropy,
@@ -223,7 +226,7 @@ class SAC:
         next_q_values = jnp.min(all_q_values_double[1], axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         targets = jnp.repeat(targets_[:, jnp.newaxis], 2, axis=1)
-        return jnp.square(all_q_values_double[0] - targets)
+        return jnp.square(all_q_values_double[0] - jax.lax.stop_gradient(targets))
 
     def compute_target(self, sample: ReplayElement, next_q_value: jax.Array, actor_entropy):
         # shape of next_q_values (batch_size)
