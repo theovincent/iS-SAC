@@ -2,7 +2,7 @@ import numpy as np
 import minari
 
 
-class D4RL:
+class Minari:
     def __init__(self, task_name, seed):
         self.rng = np.random.default_rng(seed)
         self.transitions, self.dataset = load_minari_dataset(task_name)

@@ -8,7 +8,7 @@ import jax
 
 from experiments.base.sac import train_offline
 from experiments.base.utils import prepare_logs
-from slimsac.environments.d4rl import D4RL
+from slimsac.environments.minari import Minari
 from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
@@ -23,7 +23,7 @@ def run(argvs=sys.argv[1:]):
 
     q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
 
-    eval_env = D4RL(p["experiment_name"].split("_")[-1], p["seed"])
+    eval_env = Minari(p["experiment_name"].split("_")[-1], p["seed"])
 
     rb = ReplayBuffer(
         sampling_distribution=UniformSamplingDistribution(p["seed"]),
