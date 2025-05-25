@@ -3,7 +3,7 @@ import jax
 import numpy as np
 import jax.numpy as jnp
 from collections import deque
-from tqdm import trange
+from tqdm import trange, tqdm
 
 from experiments.base.utils import save_data
 from slimsac.networks.sac import SAC
@@ -71,7 +71,7 @@ def train_online(
 
 
 def _fill_replay_buffer(dataset: list[dict], rb: ReplayBuffer, agent):
-    for t in dataset:
+    for t in tqdm(dataset, desc="Filling Replay Buffer"):
         rb.add(
             TransitionElement(
                 observation=t["observation"],
