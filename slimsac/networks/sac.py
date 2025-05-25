@@ -149,6 +149,8 @@ class SAC:
             entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
             entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
             log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
+        else:
+            entropy_loss = 0
 
         # Update critic target
         critic_target_params["params"] = optax.incremental_update(
