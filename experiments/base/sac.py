@@ -102,14 +102,20 @@ def train_offline(
 
         if n_training_steps % eval_freq == 0:
             eval_mean_reward, eval_mean_ep_length = evaluate_policy(eval_env, agent, p)
-            p["wandb"].log(
-                {
-                    "n_training_steps": n_training_steps,
-                    "performances/eval_reward": eval_mean_reward,
-                    "performances/eval_ep_length": eval_mean_ep_length,
-                    "performances/eval_reward_normalised": eval_env.get_normalized_score(eval_mean_reward),
-                }
-            )
+            log_data = {
+                "n_training_steps": n_training_steps,
+                "performances/eval_reward": eval_mean_reward,
+                "performances/eval_ep_length": eval_mean_ep_length,
+            }
+
+            try:
+                log_data["performances/eval_reward_normalised"] = (
+                    eval_env.get_normalized_score(eval_mean_reward)
+                )
+            except ValueError:
+                pass
+
+            p["wandb"].log(log_data)
 
         if n_training_steps % log_interval == 0:
             fps = n_training_steps / (time.time() - start_time)
