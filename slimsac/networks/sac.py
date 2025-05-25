@@ -21,6 +21,7 @@ class SAC:
         action_dim,
         learning_rate: float,
         gamma: float,
+        bc_alpha: float,
         update_horizon: int,
         data_to_update: int,
         tau: float,
@@ -69,6 +70,7 @@ class SAC:
         self.target_entropy = -np.float32(action_dim)
 
         self.gamma = gamma
+        self.bc_alpha = bc_alpha
         self.update_horizon = update_horizon
         self.data_to_update = data_to_update
         self.tau = tau
@@ -240,6 +242,12 @@ class SAC:
         q_values = jnp.min(q_value_double, axis=1)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
+
+        if self.bc_alpha > 0:
+            q_values_abs = jax.lax.stop_gradient(jnp.abs(q_values).mean())
+            bc_loss = ((actions - samples.action) ** 2).mean()
+            losses = losses + self.bc_alpha * q_values_abs * bc_loss
+
         return losses.mean(), -log_probs.mean()
 
     @partial(jax.jit, static_argnames="self")

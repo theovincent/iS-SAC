@@ -40,6 +40,7 @@ def run(argvs=sys.argv[1:]):
         eval_env.action_dim,
         learning_rate=p["learning_rate"],
         gamma=p["gamma"],
+        bc_alpha=0.1,
         update_horizon=p["update_horizon"],
         data_to_update=p["data_to_update"],
         tau=p["tau"],
