@@ -145,12 +145,9 @@ class SAC:
         actor_params = optax.apply_updates(actor_params, actor_updates)
 
         # Update entropy coefficient
-        if self.bc_alpha == 0.0:
-            entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
-            entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
-            log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
-        else:
-            entropy_loss = 0
+        entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
+        entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
+        log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         # Update critic target
         critic_target_params["params"] = optax.incremental_update(
@@ -183,7 +180,7 @@ class SAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
-        actor_entropy = jnp.exp(log_ent_coef) * next_log_probs if self.bc_alpha == 0.0 else 0.0
+        actor_entropy = jnp.exp(log_ent_coef) * next_log_probs
 
         # shape (batch_size, 2) | (2, batch_stats)
         (q_values, q_info), batch_stats = jax.vmap(
@@ -244,7 +241,7 @@ class SAC:
         # shape (batch_size)
         q_values = jnp.min(q_value_double, axis=1)
 
-        losses = jnp.exp(log_ent_coef) * log_probs - q_values if self.bc_alpha == 0.0 else - q_values
+        losses = jnp.exp(log_ent_coef) * log_probs - q_values
 
         if self.bc_alpha > 0:
             q_values_abs = jax.lax.stop_gradient(jnp.abs(q_values).mean())
