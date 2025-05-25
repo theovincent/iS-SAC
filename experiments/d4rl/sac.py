@@ -6,16 +6,12 @@ import random
 
 import jax
 
-from experiments.base.sac import train_online
+from experiments.base.sac import train_offline
 from experiments.base.utils import prepare_logs
-from slimsac.environments.dmc import DMC
-from slimsac.networks.hissac import hiSSAC
+from slimsac.environments.d4rl import D4RL
+from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
-
-import warnings
-
-warnings.simplefilter("ignore", DeprecationWarning)
 
 
 def run(argvs=sys.argv[1:]):
@@ -27,8 +23,7 @@ def run(argvs=sys.argv[1:]):
 
     q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
 
-    env = DMC(p["experiment_name"].split("_")[-1], p["seed"])
-    eval_env = DMC(p["experiment_name"].split("_")[-1], p["seed"])
+    eval_env = D4RL(p["experiment_name"].split("_")[-1], p["seed"])
 
     rb = ReplayBuffer(
         sampling_distribution=UniformSamplingDistribution(p["seed"]),
@@ -39,10 +34,10 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=False,
     )
-    agent = hiSSAC(
+    agent = SAC(
         q_key,
-        env.observation_dim,
-        env.action_dim,
+        eval_env.observation_dim,
+        eval_env.action_dim,
         learning_rate=p["learning_rate"],
         gamma=p["gamma"],
         update_horizon=p["update_horizon"],
@@ -52,12 +47,10 @@ def run(argvs=sys.argv[1:]):
         features_qf=p["features_qf"],
         layer_norm=p["layer_norm"],
         batch_norm_mode=p["batch_norm_mode"],
+        simba_mode=p["simba_mode"],
         simba_num_blocks=p["simba_num_blocks"],
-        n_bellman_iterations=p["n_bellman_iterations"],
-        target_update_frequency=p["target_update_frequency"],
-        target_sync_frequency=p["target_sync_frequency"],
     )
-    train_online(train_key, p, agent, env, eval_env, rb)
+    train_offline(train_key, p, agent, eval_env, rb)
 
 
 if __name__ == "__main__":

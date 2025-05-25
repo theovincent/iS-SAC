@@ -187,23 +187,6 @@ def add_simba_parameters(parser: argparse.ArgumentParser):
     )
 
 
-def add_hard_updates(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-tuf",
-        "--target_update_frequency",
-        help="Number of training steps before updating the target Q-network. (T)",
-        type=int,
-        default=200,
-    )
-    parser.add_argument(
-        "-tcf",
-        "--target_sync_frequency",
-        help="Number of training steps before synchronizing each target Q-network to their online counterpart. (D)",
-        type=int,
-        default=5,
-    )
-
-
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
@@ -227,13 +210,3 @@ def add_issac_arguments(parser: argparse.ArgumentParser):
     add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
-def add_hissac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-    add_n_bellman_iterations(parser)
-    add_hard_updates(parser)

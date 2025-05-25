@@ -22,12 +22,7 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
             episode_end=episode_end,
         )
     )
-
-    if rb.add_count > 0:
-        last_element = rb.latest()
-        obs = jnp.expand_dims(last_element.state.squeeze(-1), 0)
-        current_return = jnp.expand_dims(last_element.current_return, 0)
-        agent.update_rolling_stats(obs, current_return)
+    update_rolling_stats_with_experience(rb, agent)
 
     if episode_end:
         env.reset()
@@ -56,3 +51,11 @@ def evaluate_policy(env, agent, p, n_episodes=1):
         lengths.append(length)
 
     return np.mean(returns), np.mean(lengths)
+
+
+def update_rolling_stats_with_experience(rb, agent):
+    if rb.add_count > 0:
+        last_element = rb.latest()
+        obs = jnp.expand_dims(last_element.state.squeeze(-1), 0)
+        current_return = jnp.expand_dims(last_element.current_return, 0)
+        agent.update_rolling_stats(obs, current_return)
