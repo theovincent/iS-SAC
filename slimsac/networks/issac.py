@@ -196,7 +196,7 @@ class iSSAC:
         all_infos = jax.tree_util.tree_map(lambda leaf: leaf.reshape((2, batch_size) + leaf.shape[1:]), all_infos)
 
         # shape (2, batch_size, 2, n_bellman_iterations)
-        all_q_values_double = jnp.stack([all_q_values_double[0, ..., 1:], all_q_values_double[0, ..., :-1]], axis=0)
+        all_q_values_double = jnp.stack([all_q_values_double[0, ..., 1:], all_q_values_double[1, ..., :-1]], axis=0)
         all_infos = jax.tree_util.tree_map(lambda x: jnp.stack([x[0, ..., 1:], x[1, ..., :-1]], axis=0), all_infos)
 
         loss = jax.vmap(self.loss_function, in_axes=(None, -1, -1, None, None))(
