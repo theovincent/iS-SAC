@@ -160,10 +160,10 @@ def add_batch_norm(parser: argparse.ArgumentParser):
 
 def add_double_q(parser: argparse.ArgumentParser):
     parser.add_argument(
-        "-dq",
-        "--double_q",
-        help="Flag to enable double Q-networks.",
-        default=True,
+        "-ndq",
+        "--no_double_q",
+        help="Flag to disable double Q-networks.",
+        default=False,
         action="store_true",
     )
 

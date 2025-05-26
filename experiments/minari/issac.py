@@ -51,7 +51,7 @@ def run(argvs=sys.argv[1:]):
         simba_mode=p["simba_mode"],
         simba_num_blocks=p["simba_num_blocks"],
         n_bellman_iterations=p["n_bellman_iterations"],
-        double_q=p["double_q"],
+        double_q=not p["no_double_q"],
     )
     train_offline(train_key, p, agent, eval_env, rb)
 
