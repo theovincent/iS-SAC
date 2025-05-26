@@ -72,6 +72,7 @@ class SimbaCriticNet(nn.Module):
 
         self.batch_norm_1 = BN()
         self.batch_norm_2 = BN()
+        self.batch_norm_3 = BN()
         self.obs_norm = RSNorm(self.observation_dim)
 
     def __call__(
@@ -85,8 +86,9 @@ class SimbaCriticNet(nn.Module):
         x = jnp.concatenate((x, actions), axis=-1)
         x = self.batch_norm_1(x, use_running_average=use_running_average)
         x = self.embedder(x)
-        x = self.encoder(x)
         x = self.batch_norm_2(x, use_running_average=use_running_average)
+        x = self.encoder(x)
+        x = self.batch_norm_3(x, use_running_average=use_running_average)
         x, info = self.predictor(x)
         return x, info
 
@@ -161,6 +163,7 @@ class SimbaV2Critic(nn.Module):
 
         self.batch_norm_1 = BN()
         self.batch_norm_2 = BN()
+        self.batch_norm_3 = BN()
         self.obs_norm = RSNorm(self.observation_dim)
         self.r_norm = RSNorm(1)
 
@@ -181,8 +184,9 @@ class SimbaV2Critic(nn.Module):
         x = jnp.concatenate((x, actions), axis=-1)
         x = self.batch_norm_1(x, use_running_average=use_running_average)
         x = self.embedder(x)
-        x = self.encoder(x)
         x = self.batch_norm_2(x, use_running_average=use_running_average)
+        x = self.encoder(x)
+        x = self.batch_norm_3(x, use_running_average=use_running_average)
         x, info = self.predictor(x)
         return x, info
 
