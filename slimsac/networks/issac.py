@@ -32,11 +32,13 @@ class iSSAC:
         simba_mode: str,
         simba_num_blocks: int,
         n_bellman_iterations: int,
-        double_q: bool
+        double_q: bool,
+        one_target_update: bool,
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.n_bellman_iterations = n_bellman_iterations
         self.n_double_q = 2 if double_q else 1
+        self.one_target_update = one_target_update
 
         obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
@@ -300,9 +302,17 @@ class iSSAC:
         def update(a):
             *rest, size = a.shape
             blocks = a.reshape(*rest, n, size // n)
-            mixed = (1 - self.tau) * blocks[..., : n - 1, :] + self.tau * blocks[..., 1:, :]
-            last = blocks[..., -1:, :]
-            return jnp.concatenate([mixed, last], axis=-2).reshape(*rest, size)
+
+            if self.one_target_update:
+                mixed_blocks = blocks.at[..., 0:1, :].set(
+                    (1 - self.tau) * blocks[..., :1, :] + self.tau * blocks[..., 1:2, :]
+                )
+            else:
+                mixed = (1 - self.tau) * blocks[..., : n - 1, :] + self.tau * blocks[..., 1:, :]
+                last = blocks[..., -1:, :]
+                mixed_blocks = jnp.concatenate([mixed, last], axis=-2)
+
+            return mixed_blocks.reshape(*rest, size)
 
         def walk(d, keys):
             if not keys:

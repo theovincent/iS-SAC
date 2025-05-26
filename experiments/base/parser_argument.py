@@ -158,6 +158,7 @@ def add_batch_norm(parser: argparse.ArgumentParser):
         choices=["no", "bn", "brn"],
     )
 
+
 def add_double_q(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-ndq",
@@ -175,6 +176,13 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         help="Number of bellman iterations to train in parallel. (K)",
         type=int,
         default=3,
+    )
+    parser.add_argument(
+        "-otu",
+        "--one_target_update",
+        help="Flag to enable only one target getting updated.",
+        default=False,
+        action="store_true",
     )
 
 
