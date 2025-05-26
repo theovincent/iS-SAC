@@ -197,7 +197,7 @@ class TFSAC:
         next_log_prob = next_log_prob[:, None, :].repeat(2, axis=1)
 
         loss = jax.vmap(
-            partial(self.critic.apply, method=self.critic.loss), in_axes=(0, 0, 1, 1, None, None, None, None)
+            partial(self.critic.apply, method=self.critic.loss), in_axes=(None, None, 1, 1, None, None, None, None)
         )(
             critic_params,
             critic_params["reward_stats"],

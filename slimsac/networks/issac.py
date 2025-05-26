@@ -32,13 +32,17 @@ class iSSAC:
         simba_mode: str,
         simba_num_blocks: int,
         n_bellman_iterations: int,
+        double_q: bool
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.n_bellman_iterations = n_bellman_iterations
+        self.n_double_q = 2 if double_q else 1
 
         obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
         n_heads = self.n_bellman_iterations + 1
+        if self.n_double_q == 1:
+            n_heads = n_heads * 2
 
         self.loss_function = self.l2_loss
         # Critic (2 Q networks)
@@ -58,7 +62,7 @@ class iSSAC:
             self.last_layer_path = ["params", f"Dense_{len(features_qf)}"]
 
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
-            jax.random.split(critic_key, 2), obs, actions
+            jax.random.split(critic_key, self.n_double_q), obs, actions
         )
 
         self.critic_optimizer = optax.adam(learning_rate)
@@ -191,6 +195,15 @@ class iSSAC:
             jnp.concatenate((samples.action, next_actions)),
         )
 
+        if self.n_double_q == 1:
+            all_q_values_double = jnp.stack(
+                [all_q_values_double.squeeze(axis=1)[..., ::2], all_q_values_double.squeeze(axis=1)[..., 1::2]], axis=1
+            )
+            all_infos = jax.tree_util.tree_map(
+                lambda leaf: jnp.stack([leaf.squeeze(axis=1)[..., ::2], leaf.squeeze(axis=1)[..., 1::2]], axis=1),
+                all_infos,
+            )
+
         # shape (2, batch_size, 2, n_bellman_iterations + 1)
         all_q_values_double = all_q_values_double.reshape((2, batch_size) + all_q_values_double.shape[1:])
         all_infos = jax.tree_util.tree_map(lambda leaf: leaf.reshape((2, batch_size) + leaf.shape[1:]), all_infos)
@@ -211,7 +224,7 @@ class iSSAC:
         next_log_prob = next_log_prob[:, None, :].repeat(2, axis=1)
 
         loss = jax.vmap(
-            partial(self.critic.apply, method=self.critic.loss), in_axes=(0, 0, 1, 1, None, None, None, None)
+            partial(self.critic.apply, method=self.critic.loss), in_axes=(None, None, 1, 1, None, None, None, None)
         )(
             critic_params,
             critic_params["reward_stats"],
@@ -245,6 +258,10 @@ class iSSAC:
         q_values_double, _ = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_params, samples.state, actions, True
         )
+        if self.n_double_q == 1:
+            q_values_double = jnp.stack(
+                [q_values_double.squeeze(axis=1)[..., ::2], q_values_double.squeeze(axis=1)[..., 1::2]], axis=1
+            )
         idx_network = jax.random.randint(idx_network_key, (), 1, self.n_bellman_iterations)
         # shape (batch_size)
         q_values = jnp.min(q_values_double[:, :, idx_network], axis=1)

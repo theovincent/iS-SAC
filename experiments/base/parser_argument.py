@@ -158,6 +158,15 @@ def add_batch_norm(parser: argparse.ArgumentParser):
         choices=["no", "bn", "brn"],
     )
 
+def add_double_q(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-dq",
+        "--double_q",
+        help="Flag to enable double Q-networks.",
+        default=True,
+        action="store_true",
+    )
+
 
 def add_n_bellman_iterations(parser: argparse.ArgumentParser):
     parser.add_argument(
@@ -210,3 +219,4 @@ def add_issac_arguments(parser: argparse.ArgumentParser):
     add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_bellman_iterations(parser)
+    add_double_q(parser)

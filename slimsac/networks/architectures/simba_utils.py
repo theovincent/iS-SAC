@@ -21,9 +21,7 @@ def l2normalize_layer(tree):
     """
     if len(tree["kernel"].shape) == 2:
         axis = 0
-    elif len(tree["kernel"].shape) == 3:  # TODO: check if 3 because of double q or heads
-        axis = 1
-    elif len(tree["kernel"].shape) == 4:
+    elif len(tree["kernel"].shape) == 3 or len(tree["kernel"].shape) == 4:
         axis = 1
     else:
         raise ValueError

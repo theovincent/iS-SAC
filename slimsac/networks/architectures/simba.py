@@ -201,7 +201,7 @@ class SimbaV2Critic(nn.Module):
         reward = normalize_rewards(
             reward,
             self.r_norm,
-            reward_stats["current_return_max"],
+            reward_stats["current_return_max"][0],
             self.normalized_g_max,
         )
 
