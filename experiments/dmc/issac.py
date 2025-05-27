@@ -55,7 +55,6 @@ def run(argvs=sys.argv[1:]):
         batch_norm_mode=p["batch_norm_mode"],
         simba_num_blocks=p["simba_num_blocks"],
         n_bellman_iterations=p["n_bellman_iterations"],
-        double_q=not p["no_double_q"],
         one_target_update=p["one_target_update"],
     )
     train_online(train_key, p, agent, env, eval_env, rb)
