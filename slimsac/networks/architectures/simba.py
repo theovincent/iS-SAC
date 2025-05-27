@@ -180,11 +180,12 @@ class SimbaV2CriticNet(nn.Module):
         # predictor
         x = HyperDense(self.hidden_dim)(x)
         x = Scaler(self.hidden_dim)(x)
-        x = HyperDense(self.num_bins)(x)
-        x = x + self.param("value_bias", nn.initializers.zeros, (self.num_bins,))
+        x = HyperDense(self.num_bins * self.n_heads)(x)
+        x = x + self.param("value_bias", nn.initializers.zeros, (self.num_bins * self.n_heads,))
+        x = x.reshape(x.shape[:-1] + (self.num_bins, self.n_heads))
 
         log_prob = nn.log_softmax(x, axis=1)
-        x = jnp.sum(jnp.exp(log_prob) * bin_values, axis=1)
+        x = jnp.sum(jnp.exp(log_prob) * bin_values[..., None].repeat(self.n_heads, axis=-1) , axis=1)
         if rewards is not None:
             rewards = RSRewardNorm(self.normalized_g_max)(rewards)
 

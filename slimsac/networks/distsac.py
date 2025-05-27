@@ -176,21 +176,23 @@ class DistSAC:
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
         actor_entropy = jnp.exp(log_ent_coef) * next_log_probs
 
-        # shape (batch_size, 2)
+        # shape (batch_size, 2, 1)
         (_, log_probs, rewards), batch_stats = jax.vmap(
             partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None, None, None), out_axes=(1, 0)
         )(critic_params, samples.state, samples.action, False, samples.reward)
 
-        # shape (batch_size, 2)
+        # shape (batch_size, 2, 1)
         next_q_values, next_log_probs, _ = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_target_params, samples.next_state, next_actions, True
         )
 
-        targets_ = self.compute_target(samples, next_q_values, next_log_probs, actor_entropy, rewards[:, 0])
-        # shape (batch_size, 2)
-        targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)
+        targets_ = jax.vmap(self.compute_target, in_axes=(None, -1, -1, None, None), out_axes=-1)(
+            samples, next_q_values, next_log_probs, actor_entropy, rewards[:, 0]
+        )
+        # shape (batch_size, 2, 1)
+        targets = jnp.repeat(targets_[:, None, ...], repeats=2, axis=1)
 
-        categorical_losses = -jnp.sum(targets * log_probs, axis=-1)
+        categorical_losses = -jnp.sum(targets * log_probs, axis=-2)
         return categorical_losses.mean(), batch_stats
 
     def compute_target(self, samples: ReplayElement, next_q_values, next_log_probs, actor_entropy, rewards):
