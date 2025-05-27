@@ -45,11 +45,11 @@ class iSSAC:
             self.critic = SimbaCriticNet(
                 features_qf[0], simba_num_blocks, n_heads, layer_norm, batch_norm_mode, observation_dim
             )
-            self.last_layer_path = ["params", f"Dense_{len(features_qf)}"]
+            self.last_layer_path = [["params", "Dense_5"]]
         else:
             self.actor = ActorNet(features_pi, action_dim)
             self.critic = CriticNet(features_qf, n_heads, layer_norm, batch_norm_mode)
-            self.last_layer_path = ["params", f"Dense_{len(features_qf)}"]
+            self.last_layer_path = [["params", f"Dense_{len(features_qf)}"]]
 
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
             jax.random.split(critic_key, 2), obs, actions
@@ -184,8 +184,8 @@ class iSSAC:
         all_q_values = all_q_values.reshape((2, batch_size) + all_q_values.shape[1:])
 
         # shape (batch_size, 2, n_bellman_iterations + 1)
-        q_values = all_q_values[0, :, :, 1:]
-        next_q_values = jnp.min(all_q_values[1, :, :, :-1], axis=1)
+        q_values = all_q_values[0, ..., 1:]
+        next_q_values = jnp.min(all_q_values[1, ..., :-1], axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         # shape (batch_size, 2, 1)
         targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)
@@ -211,7 +211,7 @@ class iSSAC:
 
         idx_network = jax.random.randint(idx_network_key, (), 1, self.n_bellman_iterations)
         # shape (batch_size)
-        q_values = jnp.min(q_values[:, :, idx_network], axis=1)
+        q_values = jnp.min(q_values[..., idx_network], axis=1)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         if self.bc_alpha > 0:
@@ -252,7 +252,10 @@ class iSSAC:
             k, *rest = keys
             return {**d, k: walk(d[k], rest)}
 
-        return walk(params, self.last_layer_path)
+        out = params
+        for path in self.last_layer_path:
+            out = walk(out, path)
+        return out
 
     def get_logs(self):
         logs = {
