@@ -204,11 +204,11 @@ class SAC:
         actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=key)
 
         # shape (batch_size, 2)
-        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+        q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_params, samples.state, actions, True
         )
         # shape (batch_size)
-        q_values = jnp.min(q_value_double, axis=1)
+        q_values = jnp.min(q_values, axis=1)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         if self.bc_alpha > 0:
