@@ -40,7 +40,7 @@ class DistSAC:
 
         # Critic (2 Q networks)
         if simba_num_blocks > 0:
-            self.actor = SimbaV2ActorNet(features_qf[0], simba_num_blocks, action_dim)
+            self.actor = SimbaV2ActorNet(features_pi[0], simba_num_blocks, action_dim)
             self.critic = SimbaV2CriticNet(
                 features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode, observation_dim
             )
