@@ -177,13 +177,10 @@ class DistTFSAC:
         )
 
         # shape (2, batch_size, 2, 1)
-        all_q_values = all_q_values.reshape((2, batch_size) + all_q_values.shape[1:])
-        all_log_probs = all_log_probs.reshape((2, batch_size) + all_log_probs.shape[1:])
+        next_q_values = all_q_values[batch_size:, ...]
+        log_probs = all_log_probs[:batch_size, ...]
+        next_log_probs = all_log_probs[batch_size:, ...]
 
-        # shape (batch_size, 2, 1)
-        log_probs = all_log_probs[0, ..., 1:]
-        next_log_probs = all_log_probs[1, ..., :-1]
-        next_q_values = all_q_values[1, ..., :-1]
         targets_ = jax.vmap(self.compute_target, in_axes=(None, -1, -1, None, None), out_axes=-1)(
             samples, next_q_values, next_log_probs, actor_entropy, rewards[:, 0]
         )

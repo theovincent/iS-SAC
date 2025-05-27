@@ -181,11 +181,8 @@ class iSSAC:
         )
 
         # shape (2, batch_size, 2, n_bellman_iterations + 1)
-        all_q_values = all_q_values.reshape((2, batch_size) + all_q_values.shape[1:])
-
-        # shape (batch_size, 2, n_bellman_iterations + 1)
-        q_values = all_q_values[0, ..., 1:]
-        next_q_values = jnp.min(all_q_values[1, ..., :-1], axis=1)
+        q_values = all_q_values[:batch_size, ..., 1:]
+        next_q_values = jnp.min(all_q_values[batch_size:, ..., :-1], axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         # shape (batch_size, 2, 1)
         targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)

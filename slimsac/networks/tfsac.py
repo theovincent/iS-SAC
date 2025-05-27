@@ -171,12 +171,9 @@ class TFSAC:
             jnp.concatenate((samples.action, next_actions)),
         )
 
-        # shape (2, batch_size, 2, 1)
-        all_q_values = all_q_values.reshape((2, batch_size) + all_q_values.shape[1:])
-
-        # shape (batch_size, 2, 1)
-        q_values = all_q_values[0]
-        next_q_values = jnp.min(all_q_values[1], axis=1)
+        # shape (2 x batch_size, 2, 1)
+        q_values = all_q_values[:batch_size, ...]
+        next_q_values = jnp.min(all_q_values[batch_size:, ...], axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         # shape (batch_size, 2, 1)
         targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)
