@@ -41,7 +41,7 @@ class iSSAC:
 
         # Critic (2 Q networks)
         if simba_num_blocks > 0:
-            self.actor = SimbaActorNet(features_pi[0], simba_num_blocks, action_dim)
+            self.actor = SimbaActorNet(action_dim)
             self.critic = SimbaCriticNet(
                 features_qf[0], simba_num_blocks, n_heads, layer_norm, batch_norm_mode, observation_dim
             )

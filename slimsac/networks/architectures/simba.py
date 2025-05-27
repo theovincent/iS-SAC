@@ -48,9 +48,9 @@ class SimbaCriticNet(nn.Module):
 
 
 class SimbaActorNet(nn.Module):
-    hidden_dim: int
-    num_blocks: int
     action_dim: int
+    hidden_dim: int = 128
+    num_blocks: int = 1
     log_std_min: float = -20
     log_std_max: float = 2
     expansion: int = 4
@@ -195,9 +195,9 @@ class SimbaV2CriticNet(nn.Module):
 
 
 class SimbaV2ActorNet(nn.Module):
-    hidden_dim: int
-    num_blocks: int
     action_dim: int
+    hidden_dim: int = 128
+    num_blocks: int = 1
     c_shift: float = 3.0
     log_std_min: float = -20
     log_std_max: float = 2
