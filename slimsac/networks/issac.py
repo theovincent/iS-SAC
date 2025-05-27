@@ -180,14 +180,14 @@ class iSSAC:
             jnp.concatenate((samples.action, next_actions)),
         )
 
-        # shape (2, batch_size, 2, n_bellman_iterations + 1)
+        # shape (batch_size, 2, n_bellman_iterations + 1)
         q_values = all_q_values[:batch_size, ..., 1:]
         next_q_values = jnp.min(all_q_values[batch_size:, ..., :-1], axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         # shape (batch_size, 2, 1)
         targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)
 
-        td_losses = jnp.square(q_values - targets)
+        td_losses = jnp.square(q_values - jax.lax.stop_gradient(targets))
         td_losses = td_losses.mean(axis=(0, 1))
         return td_losses.mean(), (td_losses, batch_stats)
 
