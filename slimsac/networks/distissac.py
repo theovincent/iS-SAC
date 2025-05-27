@@ -179,7 +179,9 @@ class DistISSAC:
         )(
             critic_params,
             jnp.concatenate((samples.state, samples.next_state)),
-            jnp.concatenate((samples.action, next_actions)), False, samples.reward,
+            jnp.concatenate((samples.action, next_actions)),
+            False,
+            samples.reward,
         )
 
         # shape (2, batch_size, 2, n_bellman_iterations + 1)
@@ -211,7 +213,7 @@ class DistISSAC:
         num_bins = self.critic.num_bins
 
         bin_values = jnp.linspace(start=min_v, stop=max_v, num=num_bins).reshape(1, -1)
-        target_bin_values = reward + (self.gamma ** self.update_horizon) * (bin_values - actor_entropy) * (1.0 - done)
+        target_bin_values = reward + (self.gamma**self.update_horizon) * (bin_values - actor_entropy) * (1.0 - done)
         target_bin_values = jnp.clip(target_bin_values, min_v, max_v)  # (B, num_bins)
 
         # update indices

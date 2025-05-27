@@ -187,7 +187,7 @@ class SimbaV2CriticNet(nn.Module):
         x = x.reshape(x.shape[:-1] + (self.num_bins, self.n_heads))
 
         log_prob = nn.log_softmax(x, axis=1)
-        x = jnp.sum(jnp.exp(log_prob) * bin_values[..., None].repeat(self.n_heads, axis=-1) , axis=1)
+        x = jnp.sum(jnp.exp(log_prob) * bin_values[..., None].repeat(self.n_heads, axis=-1), axis=1)
         if rewards is not None:
             rewards = RSRewardNorm(self.normalized_g_max)(rewards)
 
