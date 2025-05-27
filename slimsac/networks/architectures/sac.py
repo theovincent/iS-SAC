@@ -5,6 +5,7 @@ import jax.numpy as jnp
 import jax
 
 from slimsac.networks.architectures.batch_renorm import BatchRenorm
+from slimsac.networks.architectures.utils import OptionalBatchNorm, OptionalLayerNorm
 
 
 class CriticNet(nn.Module):
@@ -19,34 +20,18 @@ class CriticNet(nn.Module):
         observations: jnp.ndarray,
         actions: jnp.ndarray,
         use_running_average=False,
-    ) -> Tuple[jnp.ndarray, Dict[str, Any]]:
-        if "bn" in self.batch_norm_mode:
-            BN = nn.BatchNorm
-        elif "brn" in self.batch_norm_mode:
-            BN = BatchRenorm
-
+    ) -> jnp.ndarray:
         x = jnp.squeeze(observations, -1)
         x = jnp.concatenate((x, actions), axis=-1)
-
-        if self.batch_norm_mode in ["bn", "brn"]:
-            x = BN(use_running_average=use_running_average)(x)
+        x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
 
         for feature in self.features:
             x = nn.Dense(feature)(x)
-            if self.layer_norm:
-                x = nn.LayerNorm()(x)
+            x = OptionalLayerNorm(self.layer_norm)(x)
             x = nn.relu(x)
+            x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
 
-            if self.batch_norm_mode in ["bn", "brn"]:
-                x = BN(use_running_average=use_running_average)(x)
-
-        return nn.Dense(self.n_heads)(x), {}
-
-    def after_critic_update(self, critic_params):
-        return critic_params
-
-    def update_rolling_stats(self, obs, current_return):
-        pass
+        return nn.Dense(self.n_heads)(x)
 
 
 class ActorNet(nn.Module):

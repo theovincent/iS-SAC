@@ -4,6 +4,7 @@ import jax.numpy as jnp
 import re
 import jax
 from tensorflow_probability.substrates import jax as tfp
+
 tfd = tfp.distributions
 tfb = tfp.bijectors
 
@@ -240,12 +241,8 @@ class NormalTanhPolicy(nn.Module):
     log_std_max: float = 2.0
 
     def setup(self):
-        self.mean_w = nn.Dense(
-            self.action_dim, kernel_init=nn.initializers.orthogonal(1.0)
-        )
-        self.std_w = nn.Dense(
-            self.action_dim, kernel_init=nn.initializers.orthogonal(1.0)
-        )
+        self.mean_w = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))
+        self.std_w = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))
 
     def __call__(
         self,
@@ -256,9 +253,7 @@ class NormalTanhPolicy(nn.Module):
         log_std = self.std_w(x)
 
         # normalize log-stds for stability
-        log_std = self.log_std_min + (self.log_std_max - self.log_std_min) * 0.5 * (
-            1 + nn.tanh(log_std)
-        )
+        log_std = self.log_std_min + (self.log_std_max - self.log_std_min) * 0.5 * (1 + nn.tanh(log_std))
 
         # N(mu, exp(log_sigma))
         dist = tfd.MultivariateNormalDiag(

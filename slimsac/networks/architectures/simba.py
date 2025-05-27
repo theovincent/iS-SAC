@@ -9,14 +9,13 @@ import jax
 
 from slimsac.networks.architectures.batch_renorm import BatchRenorm
 from slimsac.networks.architectures.simba_utils import (
-    PreLNResidualBlock,
-    LinearCritic,
     HyperEmbedder,
     HyperLERPBlock,
     HyperCategoricalValue,
     tree_map_until_match,
-    l2normalize_layer, NormalTanhPolicy,
+    l2normalize_layer,
 )
+from slimsac.networks.architectures.utils import OptionalBatchNorm
 
 
 def normalize_obs(x, obs_norm):
@@ -43,60 +42,35 @@ class SimbaCriticNet(nn.Module):
     layer_norm: bool
     batch_norm_mode: str  # choices ("", "bn", "brn")
     observation_dim: int
+    expansion: int = 4
 
-    def setup(self):
-        # taken from SimBaV2
-        self.embedder = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))
-        self.encoder = nn.Sequential(
-            [
-                *[PreLNResidualBlock(hidden_dim=self.hidden_dim) for _ in range(self.num_blocks)],
-                nn.LayerNorm(),
-            ]
-        )
-        self.predictor = nn.vmap(
-            LinearCritic,
-            variable_axes={"params": -1},
-            split_rngs={"params": True},
-            in_axes=None,
-            out_axes=-1,
-            axis_size=self.n_heads,
-        )()
-
-        # own additions
-        if "bn" in self.batch_norm_mode:
-            BN = nn.BatchNorm
-        elif "brn" in self.batch_norm_mode:
-            BN = BatchRenorm
-        else:
-            BN = lambda: lambda x, **kwargs: x
-
-        self.batch_norm_1 = BN()
-        self.batch_norm_2 = BN()
-        self.batch_norm_3 = BN()
-        self.obs_norm = RSNorm(self.observation_dim)
-
+    @nn.compact
     def __call__(
         self,
         observations: jnp.ndarray,
         actions: jnp.ndarray,
         use_running_average=False,
-    ) -> Tuple[jnp.ndarray, Dict[str, Any]]:
+    ) -> jnp.ndarray:
         x = jnp.squeeze(observations, -1)
-        x = normalize_obs(x, self.obs_norm)
+        x = RSObservationNorm()(x)
         x = jnp.concatenate((x, actions), axis=-1)
-        x = self.batch_norm_1(x, use_running_average=use_running_average)
-        x = self.embedder(x)
-        x = self.batch_norm_2(x, use_running_average=use_running_average)
-        x = self.encoder(x)
-        x = self.batch_norm_3(x, use_running_average=use_running_average)
-        x, info = self.predictor(x)
-        return x, info
 
-    def after_critic_update(self, critic_params):
-        return critic_params
+        x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
+        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
 
-    def update_rolling_stats(self, obs, current_return):
-        self.obs_norm(obs, update_stats=True)
+        for _ in range(self.num_blocks):
+            res = x
+            x = nn.LayerNorm()(x)
+            x = nn.Dense(self.hidden_dim * self.expansion, kernel_init=nn.initializers.he_normal())(x)
+            x = nn.relu(x)
+            x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
+            x = res + x
+
+        x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
+        x = nn.Dense(self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        return x
+
 
 class SimbaActorNet(nn.Module):
     hidden_dim: int
@@ -104,33 +78,43 @@ class SimbaActorNet(nn.Module):
     action_dim: int
     log_std_min: float = -20
     log_std_max: float = 2
-
-    def setup(self):
-        self.embedder = nn.Dense(
-            self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0)
-        )
-        self.encoder = nn.Sequential(
-            [
-                *[PreLNResidualBlock(hidden_dim=self.hidden_dim)
-                  for _ in range(self.num_blocks)],
-                nn.LayerNorm(),
-            ]
-        )
-        self.predictor = NormalTanhPolicy(self.action_dim)
+    expansion: int = 4
 
     @nn.compact
     def __call__(self, observations: jnp.ndarray, noise_key=None) -> tuple[jnp.ndarray, jnp.ndarray]:
         x = jnp.squeeze(observations)
-        y = self.embedder(x)
-        z = self.encoder(y)
-        dist, info = self.predictor(z, temperature=0.0 if noise_key is None else 1.0)
+        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+
+        for _ in range(self.num_blocks):
+            res = x
+            x = nn.LayerNorm()(x)
+            x = nn.Dense(self.hidden_dim * self.expansion, kernel_init=nn.initializers.he_normal())(x)
+            x = nn.relu(x)
+            x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
+            x = res + x
+
+        mean = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        log_std = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        log_std = jnp.clip(log_std, self.log_std_min, self.log_std_max)
+        std = jnp.exp(log_std)
 
         if noise_key is None:
-            noise_key = jax.random.PRNGKey(0)
-        actions = dist.sample(seed=noise_key)
-        log_probs = dist.log_prob(actions)
+            pre_tanh = mean  # deterministic
+        else:
+            noise = jax.random.normal(noise_key, shape=(self.action_dim,))
+            pre_tanh = mean + std * noise
 
-        return actions, log_probs
+        action = jnp.tanh(pre_tanh)
+
+        # Gaussian log-prob
+        log_prob = -0.5 * (((pre_tanh - mean) / std) ** 2 + 2 * log_std + jnp.log(2 * jnp.pi))
+        log_prob = jnp.sum(log_prob, axis=-1)
+
+        # Tanh correction
+        log_prob -= jnp.sum(2.0 * (jnp.log(2.0) - pre_tanh - nn.softplus(-2.0 * pre_tanh)), axis=-1)
+
+        return action, log_prob
+
 
 class SimbaV2Critic(nn.Module):
     hidden_dim: int
@@ -270,31 +254,21 @@ class SimbaV2Critic(nn.Module):
         return loss
 
 
-class RSNorm(nn.Module):
-    feature_dim: int
-
-    def setup(self):
-        self.mean = self.variable("running_stats", "mean", lambda: jnp.zeros((self.feature_dim,), dtype=jnp.float32))
-        self.var = self.variable("running_stats", "var", lambda: jnp.ones((self.feature_dim,), dtype=jnp.float32))
-        self.count = self.variable("running_stats", "count", lambda: jnp.array(0.0, dtype=jnp.float32))
+class RSObservationNorm(nn.Module):
 
     @nn.compact
-    def __call__(self, x: Optional[jnp.ndarray] = None, update_stats=False) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        if update_stats and x is not None:
-            batch_mean = jnp.mean(x, 0)
-            batch_var = jnp.var(x, 0)
-            batch_count = x.shape[0]
+    def __call__(self, x) -> Tuple[jnp.ndarray, jnp.ndarray]:
+        mean = self.variable("running_stats", "mean", lambda: jnp.zeros((x.shape[-1],)))
+        var = self.variable("running_stats", "var", lambda: jnp.ones((x.shape[-1],)))
+        count = self.variable(
+            "running_stats",
+            "count",
+            lambda: jnp.zeros(
+                (),
+            ),
+        )
 
-            delta = batch_mean - self.mean.value
-            tot_count = self.count.value + batch_count
-            m2 = (
-                self.var.value * self.count.value
-                + batch_var * batch_count
-                + delta**2 * self.count.value * batch_count / tot_count
-            )
-
-            self.var.value = m2 / tot_count
-            self.count.value = tot_count
-            self.mean.value = self.mean.value + delta * batch_count / tot_count
-
-        return jax.lax.stop_gradient(self.mean.value), jax.lax.stop_gradient(self.var.value)
+        mean = jax.lax.stop_gradient(mean.value)
+        var = jax.lax.stop_gradient(var.value) + 1e-8
+        x = (x - mean) / jnp.sqrt(var)
+        return x

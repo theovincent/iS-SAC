@@ -49,7 +49,6 @@ def run(argvs=sys.argv[1:]):
         features_qf=p["features_qf"],
         layer_norm=p["layer_norm"],
         batch_norm_mode=p["batch_norm_mode"],
-        simba_mode=p["simba_mode"],
         simba_num_blocks=p["simba_num_blocks"],
     )
     train_online(train_key, p, agent, env, eval_env, rb)

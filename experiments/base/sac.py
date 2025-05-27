@@ -8,7 +8,7 @@ from tqdm import trange, tqdm
 from experiments.base.utils import save_data
 from slimsac.networks.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, TransitionElement
-from slimsac.sample_collection.utils import collect_single_sample, evaluate_policy, update_rolling_stats_with_experience
+from slimsac.sample_collection.utils import collect_single_sample, evaluate_policy
 
 
 def train_online(

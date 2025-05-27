@@ -1,3 +1,6 @@
+from functools import partial
+
+import jax
 import numpy as np
 import jax.numpy as jnp
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, TransitionElement
@@ -22,7 +25,11 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
             episode_end=episode_end,
         )
     )
-    update_rolling_stats_with_experience(rb, agent)
+
+    if rb.add_count > 0:
+        sample = rb.latest()
+        agent.critic_params = update_rolling_stats(agent.critic_params, "RSObservationNorm", sample.state.squeeze(-1))
+        agent.critic_params = update_rolling_stats(agent.critic_params, "RSRewardNorm", sample.current_return)
 
     if episode_end:
         env.reset()
@@ -53,9 +60,48 @@ def evaluate_policy(env, agent, p, n_episodes=1):
     return np.mean(returns), np.mean(lengths)
 
 
-def update_rolling_stats_with_experience(rb, agent):
-    if rb.add_count > 0:
-        last_element = rb.latest()
-        obs = jnp.expand_dims(last_element.state.squeeze(-1), 0)
-        current_return = jnp.expand_dims(last_element.current_return, 0)
-        agent.update_rolling_stats(obs, current_return)
+@partial(jax.jit, static_argnames=("name",))
+def update_rolling_stats(params, name, sample):
+    x = jnp.expand_dims(sample, 0)
+
+    def _welford_step(mean, var, count, x):
+        batch_mean = jnp.mean(x, axis=0)
+        batch_var = jnp.var(x, axis=0)
+        batch_count = x.shape[0]
+
+        delta = batch_mean - mean
+        tot_count = count + batch_count
+        ratio = batch_count / tot_count
+
+        new_mean = mean + delta * ratio
+        m_a = var * count
+        m_b = batch_var * batch_count
+        M2 = m_a + m_b + jnp.square(delta) * count * ratio
+        new_var = M2 / tot_count
+
+        return new_mean, new_var, tot_count
+
+    def recurse(tree):
+        out = {}
+        for k, v in tree.items():
+            if k.startswith(name):
+                mean, var, count = v["mean"], v["var"], v["count"]
+
+                if count.ndim:
+                    mean, var, count = jax.vmap(lambda m, vv, c: _welford_step(m, vv, c, x), in_axes=0)(
+                        mean, var, count
+                    )
+                else:
+                    mean, var, count = _welford_step(mean, var, count, x)
+
+                out[k] = {"mean": mean, "var": var, "count": count}
+
+            elif isinstance(v, dict):
+                out[k] = recurse(v)
+
+            else:
+                out[k] = v
+
+        return out
+
+    return recurse(params)
