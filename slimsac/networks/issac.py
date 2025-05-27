@@ -5,11 +5,8 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import (
-    SimbaCriticNet,
-    update_mutable_params,
-    SimbaActorNet,
-)
+from slimsac.networks.architectures.simba import SimbaCriticNet, SimbaActorNet
+from slimsac.networks.architectures.utils import update_mutable_params
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -41,7 +38,6 @@ class iSSAC:
         obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
         n_heads = self.n_bellman_iterations + 1
-
 
         # Critic (2 Q networks)
         if simba_num_blocks > 0:
@@ -200,8 +196,8 @@ class iSSAC:
 
     def compute_target(self, samples: ReplayElement, next_q_values: jax.Array, actor_entropy):
         # shape of next_q_values (batch_size)
-        return samples.reward[:, None] + (1 - samples.is_terminal[:, None]) * (self.gamma ** self.update_horizon) * (
-                next_q_values - actor_entropy[:, None]
+        return samples.reward[:, None] + (1 - samples.is_terminal[:, None]) * (self.gamma**self.update_horizon) * (
+            next_q_values - actor_entropy[:, None]
         )
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):

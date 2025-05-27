@@ -5,11 +5,8 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import (
-    SimbaCriticNet,
-    update_mutable_params,
-    SimbaActorNet,
-)
+from slimsac.networks.architectures.simba import SimbaCriticNet, SimbaActorNet
+from slimsac.networks.architectures.utils import update_mutable_params
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 

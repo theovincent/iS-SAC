@@ -5,11 +5,8 @@ import numpy as np
 import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
-from slimsac.networks.architectures.simba import (
-    SimbaCriticNet,
-    update_mutable_params,
-    SimbaActorNet,
-)
+from slimsac.networks.architectures.simba import SimbaCriticNet, SimbaActorNet
+from slimsac.networks.architectures.utils import update_mutable_params
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -197,7 +194,7 @@ class TFSAC:
         actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=key)
 
         # shape (batch_size, 2)
-        q_values= jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+        q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
             critic_params, samples.state, actions, True
         )
         # shape (batch_size)

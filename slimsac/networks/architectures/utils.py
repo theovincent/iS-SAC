@@ -29,6 +29,10 @@ class OptionalLayerNorm(nn.Module):
             return x
 
 
+def update_mutable_params(params, mutable_stats):
+    return {k: mutable_stats[k] if k in mutable_stats else v for k, v in params.items()}
+
+
 def l2normalize(x: jnp.ndarray, axis: int = -1) -> jnp.ndarray:
     l2norm = jnp.linalg.norm(x, ord=2, axis=axis, keepdims=True)
     return x / jnp.maximum(l2norm, 1e-8)

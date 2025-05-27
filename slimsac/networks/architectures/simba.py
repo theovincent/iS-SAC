@@ -9,10 +9,6 @@ import jax
 from slimsac.networks.architectures.utils import OptionalBatchNorm, l2normalize
 
 
-def update_mutable_params(params, mutable_stats):
-    return {k: mutable_stats[k] if k in mutable_stats else v for k, v in params.items()}
-
-
 class SimbaCriticNet(nn.Module):
     hidden_dim: int
     num_blocks: int

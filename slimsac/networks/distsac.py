@@ -4,12 +4,8 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from slimsac.networks.architectures.simba import (
-    update_mutable_params,
-    SimbaV2ActorNet,
-    SimbaV2CriticNet,
-)
-from slimsac.networks.architectures.utils import l2normalize_layer, tree_map_until_match
+from slimsac.networks.architectures.simba import SimbaV2CriticNet, SimbaV2ActorNet
+from slimsac.networks.architectures.utils import l2normalize_layer, tree_map_until_match, update_mutable_params
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
