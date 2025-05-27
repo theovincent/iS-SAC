@@ -8,7 +8,6 @@ from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.networks.architectures.simba import (
     SimbaCriticNet,
     update_mutable_params,
-    SimbaV2Critic,
     SimbaActorNet,
 )
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
@@ -184,10 +183,10 @@ class SAC:
         )(critic_params, samples.state, samples.action)
 
         # shape (batch_size, 2, 1)
-        next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None), out_axes=1)(
+        next_q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None), out_axes=1)(
             critic_target_params, samples.next_state, next_actions
         )
-        next_q_values = jnp.min(next_q_values_double, axis=1)
+        next_q_values = jnp.min(next_q_values, axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         # shape (batch_size, 2, 1)
         targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)

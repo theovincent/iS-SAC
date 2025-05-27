@@ -10,7 +10,7 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
     if n_training_steps <= p["learning_starts"]:
         action = env.random_action()
     else:
-        action = agent.sample_action(env.state, agent.actor_params, key)
+        action = agent.sample_action(env.state[:, None], agent.actor_params, key)
 
     obs = env.observation
     reward, absorbing = env.step(action)
@@ -30,6 +30,7 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
         sample = rb.latest()
         agent.critic_params = update_rolling_stats(agent.critic_params, "RSObservationNorm", sample.state.squeeze(-1))
         agent.critic_params = update_rolling_stats(agent.critic_params, "RSRewardNorm", sample.current_return)
+        agent.actor_params = update_rolling_stats(agent.actor_params, "RSObservationNorm", sample.state.squeeze(-1))
 
     if episode_end:
         env.reset()
@@ -48,7 +49,7 @@ def evaluate_policy(env, agent, p, n_episodes=1):
         length = 0
 
         while not episode_end and length < p["horizon"]:
-            action = agent.sample_action(env.state, agent.actor_params, key=None)
+            action = agent.sample_action(env.state[:, None], agent.actor_params, key=None)
             reward, absorbing = env.step(action)
             episode_end = absorbing or env.n_steps >= p["horizon"]
             total_reward += reward
@@ -94,7 +95,10 @@ def update_rolling_stats(params, name, sample):
                 else:
                     mean, var, count = _welford_step(mean, var, count, x)
 
-                out[k] = {"mean": mean, "var": var, "count": count}
+                out[k] = {**v, "mean": mean, "var": var, "count": count}
+
+                if "current_return_max" in v.keys():
+                    out[k]["current_return_max"] = jnp.maximum(out[k]["current_return_max"], jnp.max(jnp.abs(x)))
 
             elif isinstance(v, dict):
                 out[k] = recurse(v)

@@ -1,10 +1,9 @@
-from typing import Sequence, Tuple, Dict, Any
+from typing import Sequence
 
 import flax.linen as nn
 import jax.numpy as jnp
 import jax
 
-from slimsac.networks.architectures.batch_renorm import BatchRenorm
 from slimsac.networks.architectures.utils import OptionalBatchNorm, OptionalLayerNorm
 
 
@@ -42,7 +41,7 @@ class ActorNet(nn.Module):
 
     @nn.compact
     def __call__(self, x: jnp.ndarray, noise_key=None) -> tuple[jnp.ndarray, jnp.ndarray]:
-        x = jnp.squeeze(x)
+        x = jnp.squeeze(x, -1)
         for feature in self.features:
             x = nn.Dense(feature)(x)
             x = nn.relu(x)

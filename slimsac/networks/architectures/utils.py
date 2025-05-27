@@ -1,5 +1,7 @@
 import flax.linen as nn
-
+import jax.numpy as jnp
+import re
+import jax
 from slimsac.networks.architectures.batch_renorm import BatchRenorm
 
 
@@ -25,3 +27,37 @@ class OptionalLayerNorm(nn.Module):
             return nn.LayerNorm()(x)
         else:
             return x
+
+
+def l2normalize(x: jnp.ndarray, axis: int = -1) -> jnp.ndarray:
+    l2norm = jnp.linalg.norm(x, ord=2, axis=axis, keepdims=True)
+    return x / jnp.maximum(l2norm, 1e-8)
+
+
+def l2normalize_layer(tree):
+    if len(tree["kernel"].shape) == 2:
+        axis = 0
+    elif len(tree["kernel"].shape) == 3 or len(tree["kernel"].shape) == 4:
+        axis = 1
+    else:
+        raise ValueError
+    return jax.tree.map(f=lambda x: l2normalize(x, axis=axis), tree=tree)
+
+
+def tree_map_until_match(f, tree, target_re, *rest, keep_structure=True, keep_values=False):
+    if not isinstance(tree, dict):
+        return tree if keep_values else None
+
+    ret_tree = {}
+    for k, v in tree.items():
+        v_rest = [r[k] for r in rest]
+        if re.fullmatch(target_re, k):
+            ret_tree[k] = f(v, *v_rest)
+        else:
+            subtree = tree_map_until_match(
+                f, v, target_re, *v_rest, keep_structure=keep_structure, keep_values=keep_values
+            )
+            if keep_structure or subtree:
+                ret_tree[k] = subtree
+
+    return ret_tree

@@ -82,7 +82,6 @@ class TFSAC:
     def update_online_params(self, step: int, replay_buffer: ReplayBuffer, update_key):
         if step % self.data_to_update == 0:
             batch_samples = replay_buffer.sample()
-            # self.update_rolling_stats(batch_samples.state.squeeze(-1), batch_samples.current_return)
 
             (
                 self.critic_params,
