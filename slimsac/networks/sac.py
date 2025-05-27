@@ -183,8 +183,8 @@ class SAC:
         )(critic_params, samples.state, samples.action)
 
         # shape (batch_size, 2, 1)
-        next_q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None), out_axes=1)(
-            critic_target_params, samples.next_state, next_actions
+        next_q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+            critic_target_params, samples.next_state, next_actions, True
         )
         next_q_values = jnp.min(next_q_values, axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
@@ -204,8 +204,8 @@ class SAC:
         actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=key)
 
         # shape (batch_size, 2)
-        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None), out_axes=1)(
-            critic_params, samples.state, actions
+        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+            critic_params, samples.state, actions, True
         )
         # shape (batch_size)
         q_values = jnp.min(q_value_double, axis=1)
