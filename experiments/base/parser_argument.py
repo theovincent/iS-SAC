@@ -217,3 +217,12 @@ def add_issac_arguments(parser: argparse.ArgumentParser):
     add_batch_norm(parser)
     add_simba_parameters(parser)
     add_n_bellman_iterations(parser)
+
+
+@output_added_arguments
+def add_distissac_arguments(parser: argparse.ArgumentParser):
+    add_tau(parser)
+    add_layer_norm(parser)
+    add_batch_norm(parser)
+    add_simba_parameters(parser)
+    add_n_bellman_iterations(parser)
