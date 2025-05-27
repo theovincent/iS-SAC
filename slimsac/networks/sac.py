@@ -8,7 +8,7 @@ from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.networks.architectures.simba import (
     SimbaCriticNet,
     update_mutable_params,
-    SimbaV2Critic,
+    SimbaV2Critic, SimbaActorNet,
 )
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
@@ -40,6 +40,7 @@ class SAC:
         self.loss_function = self.l2_loss
         # Critic (2 Q networks)
         if simba_mode == "v1":
+            self.actor = SimbaActorNet(features_qf[0], simba_num_blocks, action_dim)
             self.critic = SimbaCriticNet(
                 features_qf[0], simba_num_blocks, 1, layer_norm, batch_norm_mode, observation_dim
             )
@@ -49,6 +50,7 @@ class SAC:
             )
             self.loss_function = self.categorical_loss
         else:
+            self.actor = ActorNet(features_pi, action_dim)
             self.critic = CriticNet(features_qf, 1, layer_norm, batch_norm_mode)
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
             jax.random.split(critic_key, 2), obs, actions
@@ -58,7 +60,6 @@ class SAC:
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
 
         # Actor
-        self.actor = ActorNet(features_pi, action_dim)
         self.actor_params = self.actor.init(actor_key, obs)
         self.actor_optimizer = optax.adam(learning_rate)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)

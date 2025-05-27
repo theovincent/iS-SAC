@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import functools
-from typing import Tuple, Dict, Any, Optional
+from typing import Tuple, Dict, Any, Optional, Sequence
 
 import flax.linen as nn
 import jax.numpy as jnp
@@ -15,7 +15,7 @@ from slimsac.networks.architectures.simba_utils import (
     HyperLERPBlock,
     HyperCategoricalValue,
     tree_map_until_match,
-    l2normalize_layer,
+    l2normalize_layer, NormalTanhPolicy,
 )
 
 
@@ -98,6 +98,39 @@ class SimbaCriticNet(nn.Module):
     def update_rolling_stats(self, obs, current_return):
         self.obs_norm(obs, update_stats=True)
 
+class SimbaActorNet(nn.Module):
+    hidden_dim: int
+    num_blocks: int
+    action_dim: int
+    log_std_min: float = -20
+    log_std_max: float = 2
+
+    def setup(self):
+        self.embedder = nn.Dense(
+            self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0)
+        )
+        self.encoder = nn.Sequential(
+            [
+                *[PreLNResidualBlock(hidden_dim=self.hidden_dim)
+                  for _ in range(self.num_blocks)],
+                nn.LayerNorm(),
+            ]
+        )
+        self.predictor = NormalTanhPolicy(self.action_dim)
+
+    @nn.compact
+    def __call__(self, observations: jnp.ndarray, noise_key=None) -> tuple[jnp.ndarray, jnp.ndarray]:
+        x = jnp.squeeze(observations)
+        y = self.embedder(x)
+        z = self.encoder(y)
+        dist, info = self.predictor(z, temperature=0.0 if noise_key is None else 1.0)
+
+        if noise_key is None:
+            noise_key = jax.random.PRNGKey(0)
+        actions = dist.sample(seed=noise_key)
+        log_probs = dist.log_prob(actions)
+
+        return actions, log_probs
 
 class SimbaV2Critic(nn.Module):
     hidden_dim: int
