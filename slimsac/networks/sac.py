@@ -188,7 +188,7 @@ class SAC:
         # shape (batch_size, 2, 1)
         targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)
 
-        td_losses = jnp.square(q_values - targets)
+        td_losses = jnp.square(q_values - jax.lax.stop_gradient(targets))
         return td_losses.mean(), batch_stats
 
     def compute_target(self, samples: ReplayElement, next_q_values: jax.Array, actor_entropy):
