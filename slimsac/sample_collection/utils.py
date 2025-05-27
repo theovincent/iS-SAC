@@ -10,7 +10,7 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
     if n_training_steps <= p["learning_starts"]:
         action = env.random_action()
     else:
-        action = agent.sample_action(env.state[:, None], agent.actor_params, key)[0]
+        action = agent.sample_action(env.state[None, :, None], agent.actor_params, key)[0]
 
     obs = env.observation
     reward, absorbing = env.step(action)
@@ -49,7 +49,7 @@ def evaluate_policy(env, agent, p, n_episodes=1):
         length = 0
 
         while not episode_end and length < p["horizon"]:
-            action = agent.sample_action(env.state[:, None], agent.actor_params, key=None)
+            action = agent.sample_action(env.state[None, :, None], agent.actor_params, key=None)[0]
             reward, absorbing = env.step(action)
             episode_end = absorbing or env.n_steps >= p["horizon"]
             total_reward += reward

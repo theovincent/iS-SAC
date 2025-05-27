@@ -248,7 +248,7 @@ class DistSAC:
 
     @partial(jax.jit, static_argnames="self")
     def sample_action(self, state, actor_params, key=None):
-        return self.actor.apply(actor_params, state[None, :], noise_key=key)[0]
+        return self.actor.apply(actor_params, state, noise_key=key)[0]
 
     def get_logs(self):
         logs = {
