@@ -6,7 +6,7 @@ import flax.linen as nn
 import jax.numpy as jnp
 import jax
 
-from slimsac.networks.architectures.utils import OptionalBatchNorm, l2normalize, tree_map_until_match, l2normalize_layer
+from slimsac.networks.architectures.utils import OptionalBatchNorm, l2normalize
 
 
 def update_mutable_params(params, mutable_stats):
