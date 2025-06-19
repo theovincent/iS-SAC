@@ -38,11 +38,11 @@ class SimbaCriticNet(nn.Module):
             x = nn.LayerNorm()(x)
             x = nn.Dense(self.hidden_dim * self.expansion, kernel_init=nn.initializers.he_normal())(x)
             x = nn.relu(x)
+            x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
             x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
             x = res + x
         x = nn.LayerNorm()(x)
 
-        x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
         x = nn.Dense(self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
         return x
 
