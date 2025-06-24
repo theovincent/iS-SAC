@@ -28,11 +28,13 @@ class iSSAC:
         simba_num_blocks: int,
         n_bellman_iterations: int,
         one_target_update: bool,
+        actor_aggregation: str,
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.simba_num_blocks = simba_num_blocks
         self.n_bellman_iterations = n_bellman_iterations
         self.one_target_update = one_target_update
+        self.actor_aggregation = actor_aggregation
 
         obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
@@ -204,9 +206,24 @@ class iSSAC:
             critic_params, samples.state, actions, True
         )
 
-        idx_network = jax.random.randint(idx_network_key, (), 1, self.n_bellman_iterations)
         # shape (batch_size)
-        q_values = jnp.min(q_values[..., idx_network], axis=1)
+        q_values = jnp.min(q_values, axis=1)
+        q_values = q_values[:, 1:] # remove target network
+
+        if self.actor_aggregation == "min":
+            q_values = jnp.min(q_values, axis=1)
+        elif self.actor_aggregation == "mean":
+            q_values = jnp.mean(q_values, axis=1)
+        elif self.actor_aggregation == "max":
+            q_values = jnp.max(q_values, axis=1)
+        elif self.actor_aggregation == "gamma":
+            powers = jnp.power(self.gamma, jnp.arange(self.n_bellman_iterations))
+            q_values = jnp.sum(q_values * powers, axis=1)
+        elif self.actor_aggregation == "random":
+            idx_network = jax.random.randint(idx_network_key, (), 0, self.n_bellman_iterations)
+            q_values = q_values[..., idx_network]
+        else:
+            raise ValueError(f"Unknown actor aggregation {self.actor_aggregation}")
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         return losses.mean(), -log_probs.mean()

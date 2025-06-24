@@ -174,6 +174,14 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         default=False,
         action="store_true",
     )
+    parser.add_argument(
+        "-aa",
+        "--actor_aggregation",
+        help="How the loss for the actor update is determined.",
+        type=str,
+        default="gamma",
+        choices=["random", "mean", "min", "max", "gamma"],
+    )
 
 
 def add_simba_parameters(parser: argparse.ArgumentParser):

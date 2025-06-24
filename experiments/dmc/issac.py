@@ -55,6 +55,7 @@ def run(argvs=sys.argv[1:]):
         simba_num_blocks=p["simba_num_blocks"],
         n_bellman_iterations=p["n_bellman_iterations"],
         one_target_update=p["one_target_update"],
+        actor_aggregation=p["actor_aggregation"],
     )
     train_online(train_key, p, agent, env, eval_env, rb)
 
