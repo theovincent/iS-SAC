@@ -210,7 +210,7 @@ class iSSAC:
 
         # shape (batch_size)
         q_values = jnp.min(q_values, axis=1)
-        q_values = q_values[:, 1:] # remove target network
+        q_values = q_values[:, 1:]  # remove target network
         q_values = self.aggregate(q_values, self.actor_aggregation, idx_network_key)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
