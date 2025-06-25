@@ -216,7 +216,7 @@ class iSSAC:
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         return losses.mean(), -log_probs.mean()
 
-    @partial(jax.jit, static_argnames="self")
+    @partial(jax.jit, static_argnames=("self", "aggregation"))
     def aggregate(self, tensor, aggregation, idx_network_key=None):
         if aggregation == "min":
             return jnp.min(tensor, axis=-1)
