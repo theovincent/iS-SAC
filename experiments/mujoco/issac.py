@@ -52,6 +52,7 @@ def run(argvs=sys.argv[1:]):
         n_bellman_iterations=p["n_bellman_iterations"],
         one_target_update=p["one_target_update"],
         actor_aggregation=p["actor_aggregation"],
+        critic_aggregation=p["critic_aggregation"],
     )
     train_online(train_key, p, agent, env, eval_env, rb)
 

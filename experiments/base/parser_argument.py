@@ -179,8 +179,16 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         "--actor_aggregation",
         help="How the loss for the actor update is determined.",
         type=str,
-        default="gamma",
-        choices=["random", "mean", "min", "max", "gamma"],
+        default="random",
+        choices=["random", "mean", "min", "max", "gamma", "sum"],
+    )
+    parser.add_argument(
+        "-ca",
+        "--critic_aggregation",
+        help="How the loss for the critic update is determined.",
+        type=str,
+        default="mean",
+        choices=["mean", "min", "max", "gamma", "sum"],
     )
 
 

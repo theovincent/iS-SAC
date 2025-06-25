@@ -29,12 +29,14 @@ class iSSAC:
         n_bellman_iterations: int,
         one_target_update: bool,
         actor_aggregation: str,
+        critic_aggregation: str,
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.simba_num_blocks = simba_num_blocks
         self.n_bellman_iterations = n_bellman_iterations
         self.one_target_update = one_target_update
         self.actor_aggregation = actor_aggregation
+        self.critic_aggregation = critic_aggregation
 
         obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
@@ -189,7 +191,7 @@ class iSSAC:
 
         td_losses = jnp.square(q_values - jax.lax.stop_gradient(targets))
         td_losses = td_losses.mean(axis=(0, 1))
-        return td_losses.mean(), (td_losses, batch_stats)
+        return self.aggregate(td_losses, self.critic_aggregation), (td_losses, batch_stats)
 
     def compute_target(self, samples: ReplayElement, next_q_values: jax.Array, actor_entropy):
         # shape of next_q_values (batch_size)
@@ -199,7 +201,7 @@ class iSSAC:
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
         policy_key, idx_network_key = jax.random.split(key)
-        actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=key)
+        actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=policy_key)
 
         # shape (batch_size, 2, n_bellman_iterations + 1)
         q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
@@ -209,24 +211,29 @@ class iSSAC:
         # shape (batch_size)
         q_values = jnp.min(q_values, axis=1)
         q_values = q_values[:, 1:] # remove target network
-
-        if self.actor_aggregation == "min":
-            q_values = jnp.min(q_values, axis=1)
-        elif self.actor_aggregation == "mean":
-            q_values = jnp.mean(q_values, axis=1)
-        elif self.actor_aggregation == "max":
-            q_values = jnp.max(q_values, axis=1)
-        elif self.actor_aggregation == "gamma":
-            powers = jnp.power(self.gamma, jnp.arange(self.n_bellman_iterations))
-            q_values = jnp.sum(q_values * powers, axis=1)
-        elif self.actor_aggregation == "random":
-            idx_network = jax.random.randint(idx_network_key, (), 0, self.n_bellman_iterations)
-            q_values = q_values[..., idx_network]
-        else:
-            raise ValueError(f"Unknown actor aggregation {self.actor_aggregation}")
+        q_values = self.aggregate(q_values, self.actor_aggregation, idx_network_key)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         return losses.mean(), -log_probs.mean()
+
+    @partial(jax.jit, static_argnames="self")
+    def aggregate(self, tensor, aggregation, idx_network_key=None):
+        if aggregation == "min":
+            return jnp.min(tensor, axis=-1)
+        elif aggregation == "mean":
+            return jnp.mean(tensor, axis=-1)
+        elif aggregation == "sum":
+            return jnp.sum(tensor, axis=-1)
+        elif aggregation == "max":
+            return jnp.max(tensor, axis=-1)
+        elif aggregation == "gamma":
+            powers = jnp.power(self.gamma, jnp.arange(tensor.shape[-1]))
+            return jnp.sum(tensor * powers, axis=-1)
+        elif aggregation == "random":
+            idx_network = jax.random.randint(idx_network_key, (), 0, tensor.shape[-1])
+            return tensor[..., idx_network]
+        else:
+            raise ValueError(f"Unknown aggregation {aggregation}")
 
     @partial(jax.jit, static_argnames="self")
     def sample_action(self, state, actor_params, key=None):
