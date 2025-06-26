@@ -57,6 +57,7 @@ def run(argvs=sys.argv[1:]):
         one_target_update=p["one_target_update"],
         actor_aggregation=p["actor_aggregation"],
         critic_aggregation=p["critic_aggregation"],
+        loss_weights=p["loss_weights"]
     )
     train_online(train_key, p, agent, env, eval_env, rb)
 

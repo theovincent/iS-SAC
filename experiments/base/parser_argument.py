@@ -190,6 +190,14 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         default="mean",
         choices=["mean", "min", "max", "gamma", "sum"],
     )
+    parser.add_argument(
+        "-lw",
+        "--loss_weights",
+        type=float,
+        nargs="*",
+        help="List of weights for actor and critic loss.",
+        default=None,
+    )
 
 
 def add_simba_parameters(parser: argparse.ArgumentParser):

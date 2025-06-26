@@ -1,4 +1,6 @@
 from functools import partial
+from typing import Optional
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -30,6 +32,7 @@ class iSSAC:
         one_target_update: bool,
         actor_aggregation: str,
         critic_aggregation: str,
+        loss_weights: Optional[list[float]],
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.simba_num_blocks = simba_num_blocks
@@ -37,6 +40,10 @@ class iSSAC:
         self.one_target_update = one_target_update
         self.actor_aggregation = actor_aggregation
         self.critic_aggregation = critic_aggregation
+        if loss_weights is None or len(loss_weights) != n_bellman_iterations:
+            self.loss_weights = jnp.ones(n_bellman_iterations)
+        else:
+            self.loss_weights = jnp.array(loss_weights)
 
         obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
@@ -211,27 +218,27 @@ class iSSAC:
         # shape (batch_size)
         q_values = jnp.min(q_values, axis=1)
         q_values = q_values[:, 1:]  # remove target network
-        q_values = self.aggregate(q_values, self.actor_aggregation, idx_network_key)
-
-        losses = jnp.exp(log_ent_coef) * log_probs - q_values
-        return losses.mean(), -log_probs.mean()
+        losses = (jnp.exp(log_ent_coef) * log_probs)[:, None] - q_values
+        losses = losses.mean(axis=0)
+        return self.aggregate(losses, self.actor_aggregation, idx_network_key), -log_probs.mean()
 
     @partial(jax.jit, static_argnames=("self", "aggregation"))
     def aggregate(self, tensor, aggregation, idx_network_key=None):
+        tensor = tensor * self.loss_weights
         if aggregation == "min":
-            return jnp.min(tensor, axis=-1)
+            return jnp.min(tensor)
         elif aggregation == "mean":
-            return jnp.mean(tensor, axis=-1)
+            return jnp.mean(tensor)
         elif aggregation == "sum":
-            return jnp.sum(tensor, axis=-1)
+            return jnp.sum(tensor)
         elif aggregation == "max":
-            return jnp.max(tensor, axis=-1)
+            return jnp.max(tensor)
         elif aggregation == "gamma":
             powers = jnp.power(self.gamma, jnp.arange(tensor.shape[-1]))
-            return jnp.sum(tensor * powers, axis=-1)
+            return jnp.sum(tensor * powers)
         elif aggregation == "random":
             idx_network = jax.random.randint(idx_network_key, (), 0, tensor.shape[-1])
-            return tensor[..., idx_network]
+            return tensor[idx_network]
         else:
             raise ValueError(f"Unknown aggregation {aggregation}")
 
