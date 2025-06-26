@@ -228,7 +228,7 @@ class iSSAC:
         if aggregation == "min":
             return jnp.min(tensor)
         elif aggregation == "mean":
-            return jnp.mean(tensor)
+            return jnp.sum(tensor)/jnp.sum(self.loss_weights)
         elif aggregation == "sum":
             return jnp.sum(tensor)
         elif aggregation == "max":
@@ -249,6 +249,7 @@ class iSSAC:
     @partial(jax.jit, static_argnames="self")
     def soft_shift_params(self, params):
         n = self.n_bellman_iterations + 1
+        tau = (self.tau * self.loss_weights)[None, :, None]
 
         def update(a):
             *rest, size = a.shape
@@ -256,10 +257,10 @@ class iSSAC:
 
             if self.one_target_update:
                 mixed_blocks = blocks.at[..., 0:1, :].set(
-                    (1 - self.tau) * blocks[..., :1, :] + self.tau * blocks[..., 1:2, :]
+                    (1 - tau) * blocks[..., :1, :] + tau * blocks[..., 1:2, :]
                 )
             else:
-                mixed = (1 - self.tau) * blocks[..., : n - 1, :] + self.tau * blocks[..., 1:, :]
+                mixed = (1 - tau) * blocks[..., : n - 1, :] + tau * blocks[..., 1:, :]
                 last = blocks[..., -1:, :]
                 mixed_blocks = jnp.concatenate([mixed, last], axis=-2)
 
