@@ -235,7 +235,7 @@ class iSSAC:
                     (1 - self.tau) * blocks[..., :1, :] + self.tau * blocks[..., 1:2, :]
                 )
             else:
-                tau = (self.tau * self.normalized_loss_weights)[None, :, None]
+                tau = (self.tau * self.loss_weights)[None, :, None]
                 mixed = (1 - tau) * blocks[..., : n - 1, :] + tau * blocks[..., 1:, :]
                 last = blocks[..., -1:, :]
                 mixed_blocks = jnp.concatenate([mixed, last], axis=-2)
