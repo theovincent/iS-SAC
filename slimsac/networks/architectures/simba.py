@@ -9,6 +9,16 @@ import jax
 from slimsac.networks.architectures.utils import OptionalBatchNorm
 
 
+def independent_orthogonal(gain=1.0):
+    def init(key, shape, dtype=jnp.float32):
+        in_dim, out_dim = shape[-2], shape[-1]
+        subkeys = jax.random.split(key, out_dim)
+        mats = [nn.initializers.orthogonal(gain)(k, (in_dim, 1), dtype) for k in subkeys]
+        return jnp.concatenate(mats, axis=-1)
+
+    return init
+
+
 class SimbaCriticNet(nn.Module):
     hidden_dim: int
     num_blocks: int
@@ -43,7 +53,7 @@ class SimbaCriticNet(nn.Module):
             x = res + x
         x = nn.LayerNorm()(x)
 
-        x = nn.Dense(self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        x = nn.Dense(self.n_heads, kernel_init=independent_orthogonal(1.0))(x)
         return x
 
 
