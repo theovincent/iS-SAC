@@ -29,21 +29,18 @@ class iSSAC:
         batch_norm_mode: str,
         simba_num_blocks: int,
         n_bellman_iterations: int,
-        one_target_update: bool,
-        actor_aggregation: str,
-        critic_aggregation: str,
+        all_target_update: bool,
         loss_weights: Optional[list[float]],
     ):
         self.key, actor_key, critic_key = jax.random.split(key, 3)
         self.simba_num_blocks = simba_num_blocks
         self.n_bellman_iterations = n_bellman_iterations
-        self.one_target_update = one_target_update
-        self.actor_aggregation = actor_aggregation
-        self.critic_aggregation = critic_aggregation
+        self.all_target_update = all_target_update
         if loss_weights is None or len(loss_weights) != n_bellman_iterations:
             self.loss_weights = jnp.ones(n_bellman_iterations)
         else:
             self.loss_weights = jnp.array(loss_weights)
+        self.normalized_loss_weights = self.loss_weights / self.loss_weights.sum()
 
         obs = jnp.zeros((1, observation_dim, 1), dtype=jnp.float32)
         actions = jnp.zeros((1, action_dim), dtype=jnp.float32)
@@ -198,7 +195,7 @@ class iSSAC:
 
         td_losses = jnp.square(q_values - jax.lax.stop_gradient(targets))
         td_losses = td_losses.mean(axis=(0, 1))
-        return self.aggregate(td_losses, self.critic_aggregation), (td_losses, batch_stats)
+        return jnp.dot(td_losses, self.loss_weights), (td_losses, batch_stats)
 
     def compute_target(self, samples: ReplayElement, next_q_values: jax.Array, actor_entropy):
         # shape of next_q_values (batch_size)
@@ -206,9 +203,8 @@ class iSSAC:
             next_q_values - actor_entropy[:, None]
         )
 
-    def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
-        policy_key, idx_network_key = jax.random.split(key)
-        actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=policy_key)
+    def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, actor_key):
+        actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=actor_key)
 
         # shape (batch_size, 2, n_bellman_iterations + 1)
         q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
@@ -218,29 +214,9 @@ class iSSAC:
         # shape (batch_size)
         q_values = jnp.min(q_values, axis=1)
         q_values = q_values[:, 1:]  # remove target network
-        losses = (jnp.exp(log_ent_coef) * log_probs)[:, None] - q_values
-        losses = losses.mean(axis=0)
-        return self.aggregate(losses, self.actor_aggregation, idx_network_key), -log_probs.mean()
-
-    @partial(jax.jit, static_argnames=("self", "aggregation"))
-    def aggregate(self, tensor, aggregation, idx_network_key=None):
-        tensor = tensor * self.loss_weights
-        if aggregation == "min":
-            return jnp.min(tensor)
-        elif aggregation == "mean":
-            return jnp.sum(tensor)/jnp.sum(self.loss_weights)
-        elif aggregation == "sum":
-            return jnp.sum(tensor)
-        elif aggregation == "max":
-            return jnp.max(tensor)
-        elif aggregation == "gamma":
-            powers = jnp.power(self.gamma, jnp.arange(tensor.shape[-1]))
-            return jnp.sum(tensor * powers)
-        elif aggregation == "random":
-            idx_network = jax.random.randint(idx_network_key, (), 0, tensor.shape[-1])
-            return tensor[idx_network]
-        else:
-            raise ValueError(f"Unknown aggregation {aggregation}")
+        q_values = jnp.sum(q_values * self.normalized_loss_weights, axis=-1)
+        losses = jnp.exp(log_ent_coef) * log_probs - q_values
+        return losses.mean(), -log_probs.mean()
 
     @partial(jax.jit, static_argnames="self")
     def sample_action(self, state, actor_params, key=None):
@@ -249,17 +225,17 @@ class iSSAC:
     @partial(jax.jit, static_argnames="self")
     def soft_shift_params(self, params):
         n = self.n_bellman_iterations + 1
-        tau = (self.tau * self.loss_weights)[None, :, None]
 
         def update(a):
             *rest, size = a.shape
             blocks = a.reshape(*rest, n, size // n)
 
-            if self.one_target_update:
+            if not self.all_target_update:
                 mixed_blocks = blocks.at[..., 0:1, :].set(
-                    (1 - tau) * blocks[..., :1, :] + tau * blocks[..., 1:2, :]
+                    (1 - self.tau) * blocks[..., :1, :] + self.tau * blocks[..., 1:2, :]
                 )
             else:
+                tau = (self.tau * self.normalized_loss_weights)[None, :, None]
                 mixed = (1 - tau) * blocks[..., : n - 1, :] + tau * blocks[..., 1:, :]
                 last = blocks[..., -1:, :]
                 mixed_blocks = jnp.concatenate([mixed, last], axis=-2)

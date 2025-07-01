@@ -54,10 +54,8 @@ def run(argvs=sys.argv[1:]):
         batch_norm_mode=p["batch_norm_mode"],
         simba_num_blocks=p["simba_num_blocks"],
         n_bellman_iterations=p["n_bellman_iterations"],
-        one_target_update=p["one_target_update"],
-        actor_aggregation=p["actor_aggregation"],
-        critic_aggregation=p["critic_aggregation"],
-        loss_weights=p["loss_weights"]
+        all_target_update=p["all_target_update"],
+        loss_weights=p["loss_weights"],
     )
     train_online(train_key, p, agent, env, eval_env, rb)
 

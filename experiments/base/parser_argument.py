@@ -168,27 +168,11 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         default=3,
     )
     parser.add_argument(
-        "-otu",
-        "--one_target_update",
-        help="Flag to enable only one target getting updated.",
+        "-atu",
+        "--all_target_update",
+        help="Flag to enable all targets being updated.",
         default=False,
         action="store_true",
-    )
-    parser.add_argument(
-        "-aa",
-        "--actor_aggregation",
-        help="How the loss for the actor update is determined.",
-        type=str,
-        default="random",
-        choices=["random", "mean", "min", "max", "gamma", "sum"],
-    )
-    parser.add_argument(
-        "-ca",
-        "--critic_aggregation",
-        help="How the loss for the critic update is determined.",
-        type=str,
-        default="mean",
-        choices=["mean", "min", "max", "gamma", "sum"],
     )
     parser.add_argument(
         "-lw",
