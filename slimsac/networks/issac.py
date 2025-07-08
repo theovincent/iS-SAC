@@ -188,9 +188,7 @@ class iSSAC:
 
         # shape (batch_size, 2, n_bellman_iterations + 1)
         q_values = all_q_values[:batch_size, ..., 1:]
-        next_q_values_double = all_q_values[batch_size:, ..., :-1]
-        next_q_values_double = self.chain_blend(next_q_values_double)
-        next_q_values = jnp.min(next_q_values_double, axis=1)
+        next_q_values = jnp.min(all_q_values[batch_size:, ..., :-1], axis=1)
         targets_ = self.compute_target(samples, next_q_values, actor_entropy)
         # shape (batch_size, 2, 1)
         targets = jnp.repeat(targets_[:, None, :], repeats=2, axis=1)
@@ -198,18 +196,6 @@ class iSSAC:
         td_losses = jnp.square(q_values - jax.lax.stop_gradient(targets))
         td_losses = td_losses.mean(axis=(0, 1))
         return jnp.dot(td_losses, self.loss_weights), (td_losses, batch_stats)
-
-    def chain_blend(self, tensor):
-        tensor_T = jnp.moveaxis(tensor, -1, 0)
-
-        def step(prev, current):
-            updated = self.tau * current + (1 - self.tau) * prev
-            return updated, updated
-
-        init = tensor_T[0]
-        _, out = jax.lax.scan(step, init, tensor_T[1:])
-        result_T = jnp.concatenate([init[None, ...], out], axis=0)
-        return jnp.moveaxis(result_T, 0, -1)
 
     def compute_target(self, samples: ReplayElement, next_q_values: jax.Array, actor_entropy):
         # shape of next_q_values (batch_size)
