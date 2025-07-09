@@ -41,7 +41,6 @@ fqdn==1.5.1
 fsspec==2025.3.2
 FXrays==1.3.6
 gast==0.6.0
--e git+ssh://git@github.com/theovincent/GI-SAC.git@7d1bf614e461d72793a5cf07d967b38d3c4299e9#egg=gisac
 gitdb==4.0.12
 GitPython==3.1.44
 glfw==2.9.0
