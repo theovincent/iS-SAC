@@ -235,3 +235,18 @@ class ReplayBuffer:
         **kwargs: Any,
     ) -> None:
         self._sampling_distribution.update(keys, **kwargs)
+
+    def save_states_actions(self, path: str):
+        states, actions = [], []
+        for elem in self._memory.values():
+            e = elem.unpack() if self._compress else elem
+            states.append(e.state)
+            actions.append(e.action)
+        states = np.stack(states)
+        actions = np.array(actions, dtype=np.int64)
+        np.savez_compressed(path, states=states, actions=actions)
+
+    @classmethod
+    def load_states_actions(cls, path: str):
+        loader = np.load(path)
+        return loader["states"], loader["actions"]
