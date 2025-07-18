@@ -1,8 +1,6 @@
-import os
 import time
 import jax
 import numpy as np
-import jax.numpy as jnp
 from collections import deque
 from tqdm import trange
 
@@ -29,18 +27,6 @@ def train_online(
     episode_return = 0
     episode_length = 0
     start_time = time.time()
-
-    evaluate_q_frequency = 5000
-    n_eval_pairs = 100000
-    q_eval_snapshots = []
-    buffer_path = "buffer.npz"
-    if os.path.exists(buffer_path):
-        all_states, all_actions = ReplayBuffer.load_states_actions(buffer_path)
-        idx = np.random.choice(len(all_states), size=n_eval_pairs, replace=False)
-        eval_states = jnp.array(all_states[idx])
-        eval_actions = jnp.array(all_actions[idx])
-    else:
-        eval_states = eval_actions = None
 
     for n_training_steps in trange(1, p["n_samples"] + 1, desc="Online Training"):
         key, update_key, exploration_key = jax.random.split(key, 3)
@@ -80,21 +66,4 @@ def train_online(
 
                 p["wandb"].log(log_dict)
 
-        if eval_states is not None and (n_training_steps % evaluate_q_frequency) == 0:
-            q_vals = jax.vmap(
-                agent.critic.apply,
-                in_axes=(0, None, None, None),
-                out_axes=1,
-            )(
-                agent.critic_params,
-                eval_states,
-                eval_actions,
-                True,
-            )
-            q_eval_snapshots.append(np.array(q_vals))
-
     save_data(p, list(rolling_returns), list(rolling_lengths), agent.get_model())
-    rb.save_states_actions("buffer.npz")
-    if q_eval_snapshots:
-        all_q = np.stack(q_eval_snapshots, axis=0)
-        np.savez_compressed("q_eval_snapshots.npz", q_values=all_q)
