@@ -110,9 +110,10 @@ class iSSAC:
                 self.cumulated_entropy_loss,
                 batch_samples,
                 update_key,
+                step % 200 == 0,
             )
 
-    @partial(jax.jit, static_argnames="self")
+    @partial(jax.jit, static_argnames=("self", "apply_soft_shift"))
     def learn_on_batch(
         self,
         critic_params,
@@ -126,6 +127,7 @@ class iSSAC:
         cumulated_entropy_loss,
         batch_samples,
         update_key,
+        apply_soft_shift,
     ):
         critic_key, actor_key = jax.random.split(update_key)
 
@@ -148,7 +150,8 @@ class iSSAC:
         entropy_updates, entropy_opt_state = self.entropy_optimizer.update(entropy_grads, entropy_opt_state)
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
-        critic_params = self.soft_shift_params(critic_params)
+        if apply_soft_shift:
+            critic_params = self.soft_shift_params(critic_params)
 
         # Update batch_stats
         critic_params = update_mutable_params(critic_params, batch_stats)
