@@ -196,8 +196,6 @@ class SimbaV2CriticNet(nn.Module):
             x = res + Scaler(self.hidden_dim, alpha_init, alpha_scale)(x - res)
             x = l2normalize(x)
 
-        x = OptionalBatchNorm(self.batch_norm_mode)(x, use_running_average)
-
         # predictor
         x = HyperDense(self.hidden_dim)(x)
         x = Scaler(self.hidden_dim)(x)
