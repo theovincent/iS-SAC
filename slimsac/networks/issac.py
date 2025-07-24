@@ -20,6 +20,7 @@ class iSSAC:
         action_dim,
         learning_rate: float,
         gamma: float,
+        bc_alpha: float,
         update_horizon: int,
         data_to_update: int,
         tau: float,
@@ -76,6 +77,7 @@ class iSSAC:
         self.target_entropy = -np.float32(action_dim)
 
         self.gamma = gamma
+        self.bc_alpha = bc_alpha
         self.update_horizon = update_horizon
         self.data_to_update = data_to_update
         self.tau = tau
@@ -216,7 +218,14 @@ class iSSAC:
         q_values = q_values[:, 1:]  # remove target network
         q_values = jnp.sum(q_values * self.normalized_loss_weights, axis=-1)
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
+        if self.bc_alpha > 0:
+            losses = self.add_bc_alpha_loss(losses, q_values, actions, samples)
         return losses.mean(), -log_probs.mean()
+
+    def add_bc_alpha_loss(self, losses, q_values, actions, samples):
+        q_values_abs = jax.lax.stop_gradient(jnp.abs(q_values).mean())
+        bc_loss = ((actions - samples.action) ** 2).mean()
+        return losses + self.bc_alpha * q_values_abs * bc_loss
 
     @partial(jax.jit, static_argnames="self")
     def sample_action(self, state, actor_params, key=None):

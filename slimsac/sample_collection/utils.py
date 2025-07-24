@@ -29,6 +29,7 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
     if rb.add_count > 0:
         sample = rb.latest()
         agent.critic_params = update_rolling_stats(agent.critic_params, "RSObservationNorm", sample.state.squeeze(-1))
+        agent.critic_params = update_rolling_stats(agent.critic_params, "RSRewardNorm", sample.current_return)
         agent.actor_params = update_rolling_stats(agent.actor_params, "RSObservationNorm", sample.state.squeeze(-1))
 
     if episode_end:
@@ -95,6 +96,9 @@ def update_rolling_stats(params, name, sample):
                     mean, var, count = _welford_step(mean, var, count, x)
 
                 out[k] = {**v, "mean": mean, "var": var, "count": count}
+
+                if "current_return_max" in v.keys():
+                    out[k]["current_return_max"] = jnp.maximum(out[k]["current_return_max"], jnp.max(jnp.abs(x)))
 
             elif isinstance(v, dict):
                 out[k] = recurse(v)

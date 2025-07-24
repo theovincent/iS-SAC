@@ -1,0 +1,57 @@
+import os
+import sys
+
+import numpy as np
+import random
+
+import jax
+
+from experiments.base.sac import train_offline
+from experiments.base.utils import prepare_logs
+from slimsac.environments.minari_env import Minari
+from slimsac.networks.tfsac import TFSAC
+from slimsac.sample_collection.replay_buffer import ReplayBuffer
+from slimsac.sample_collection.samplers import UniformSamplingDistribution
+
+
+def run(argvs=sys.argv[1:]):
+    env_name, algo_name = os.path.abspath(__file__).split("/")[-2], os.path.abspath(__file__).split("/")[-1][:-3]
+    p = prepare_logs(env_name, algo_name, argvs)
+
+    random.seed(p["seed"])
+    np.random.seed(p["seed"])
+
+    q_key, train_key = jax.random.split(jax.random.PRNGKey(p["seed"]))
+
+    eval_env = Minari(p["experiment_name"].split("_")[-1], p["seed"])
+
+    rb = ReplayBuffer(
+        sampling_distribution=UniformSamplingDistribution(p["seed"]),
+        batch_size=p["batch_size"],
+        max_capacity=p["replay_buffer_capacity"],
+        stack_size=1,
+        update_horizon=p["update_horizon"],
+        gamma=p["gamma"],
+        compress=False,
+    )
+    agent = TFSAC(
+        q_key,
+        eval_env.observation_dim,
+        eval_env.action_dim,
+        learning_rate=p["learning_rate"],
+        gamma=p["gamma"],
+        bc_alpha=0.1,
+        update_horizon=p["update_horizon"],
+        data_to_update=p["data_to_update"],
+        tau=p["tau"],
+        features_pi=p["features_pi"],
+        features_qf=p["features_qf"],
+        layer_norm=p["layer_norm"],
+        batch_norm_mode=p["batch_norm_mode"],
+        simba_num_blocks=p["simba_num_blocks"],
+    )
+    train_offline(train_key, p, agent, eval_env, rb)
+
+
+if __name__ == "__main__":
+    run()
