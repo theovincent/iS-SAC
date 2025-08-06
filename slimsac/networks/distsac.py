@@ -197,6 +197,7 @@ class DistSAC:
 
     def compute_target(self, samples: ReplayElement, next_q_values, next_log_probs, actor_entropy, rewards):
         min_indices = next_q_values.argmin(axis=1)
+        min_indices = jnp.zeros(min_indices.shape, dtype=jnp.int32)
         next_log_probs = next_log_probs[jnp.arange(min_indices.shape[0]), min_indices]
         min_v = -self.critic.normalized_g_max
         max_v = self.critic.normalized_g_max
@@ -232,7 +233,8 @@ class DistSAC:
             critic_params, samples.state, actions, True
         )
         # shape (batch_size)
-        q_values = jnp.min(q_values, axis=1)
+        q_values = q_values[:,0,...]
+        # q_values = jnp.min(q_values, axis=1)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         if self.bc_alpha > 0:
