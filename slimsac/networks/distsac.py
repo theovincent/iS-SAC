@@ -43,8 +43,9 @@ class DistSAC:
         else:
             raise NotImplementedError
 
-        self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None, None, None))(
-            jax.random.split(critic_key, 2), obs, actions, False, rewards
+        self.critic_params = self.critic.init(critic_key, obs, actions, False, rewards)
+        self.critic_params = tree_map_until_match(
+            f=lambda x: l2normalize_layer(x), tree=self.critic_params, target_re="hyper_dense", keep_values=True
         )
         self.critic_target_params = self.critic_params.copy()
         self.critic_optimizer = optax.adam(learning_rate)
@@ -52,6 +53,9 @@ class DistSAC:
 
         # Actor
         self.actor_params = self.actor.init(actor_key, obs)
+        self.actor_params = tree_map_until_match(
+            f=lambda x: l2normalize_layer(x), tree=self.actor_params, target_re="hyper_dense", keep_values=True
+        )
         self.actor_optimizer = optax.adam(learning_rate)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
 
@@ -138,6 +142,9 @@ class DistSAC:
         )
         actor_updates, actor_opt_state = self.actor_optimizer.update(actor_grads, actor_opt_state)
         actor_params = optax.apply_updates(actor_params, actor_updates)
+        actor_params = tree_map_until_match(
+            f=lambda x: l2normalize_layer(x), tree=actor_params, target_re="hyper_dense", keep_values=True
+        )
 
         # Update entropy coefficient
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
@@ -176,28 +183,22 @@ class DistSAC:
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, noise_key=key)
         actor_entropy = jnp.exp(log_ent_coef) * next_log_probs
 
-        # shape (batch_size, 2, 1)
-        (_, log_probs, rewards), batch_stats = jax.vmap(
-            partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None, None, None), out_axes=(1, 0)
-        )(critic_params, samples.state, samples.action, False, samples.reward)
+        (_, log_probs, rewards), batch_stats = self.critic.apply(
+            critic_params, samples.state, samples.action, False, samples.reward, mutable=["batch_stats"]
+        )
 
-        # shape (batch_size, 2, 1)
-        next_q_values, next_log_probs, _ = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+        next_q_values, next_log_probs, _ = self.critic.apply(
             critic_target_params, samples.next_state, next_actions, True
         )
 
-        targets_ = jax.vmap(self.compute_target, in_axes=(None, -1, -1, None, None), out_axes=-1)(
-            samples, next_q_values, next_log_probs, actor_entropy, rewards[:, 0]
+        targets = jax.vmap(self.compute_target, in_axes=(None, -1, -1, None, None), out_axes=-1)(
+            samples, next_q_values, next_log_probs, actor_entropy, rewards
         )
-        # shape (batch_size, 2, 1)
-        targets = jnp.repeat(targets_[:, None, ...], repeats=2, axis=1)
 
         categorical_losses = -jnp.sum(targets * log_probs, axis=-2)
         return categorical_losses.mean(), batch_stats
 
     def compute_target(self, samples: ReplayElement, next_q_values, next_log_probs, actor_entropy, rewards):
-        min_indices = next_q_values.argmin(axis=1)
-        next_log_probs = next_log_probs[jnp.arange(min_indices.shape[0]), min_indices]
         min_v = -self.critic.normalized_g_max
         max_v = self.critic.normalized_g_max
         reward = rewards.reshape(-1, 1)
@@ -227,12 +228,7 @@ class DistSAC:
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
         actions, log_probs = self.actor.apply(actor_params, samples.state, noise_key=key)
 
-        # shape (batch_size, 2)
-        q_values, _, _ = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
-            critic_params, samples.state, actions, True
-        )
-        # shape (batch_size)
-        q_values = jnp.min(q_values, axis=1)
+        q_values, _, _ = self.critic.apply(critic_params, samples.state, actions, True)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         if self.bc_alpha > 0:
