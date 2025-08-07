@@ -8,7 +8,8 @@ import optax
 
 from slimsac.networks.architectures.sac import CriticNet, ActorNet
 from slimsac.networks.architectures.simba import SimbaV2CriticNet, SimbaV2ActorNet
-from slimsac.networks.architectures.utils import update_mutable_params, tree_map_until_match, l2normalize_layer
+from slimsac.networks.architectures.utils import update_mutable_params, tree_map_until_match, l2normalize_layer, \
+    normalize_params
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -61,11 +62,13 @@ class DistISSAC:
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None, None, None))(
             jax.random.split(critic_key, 2), obs, actions, False, rewards
         )
+        self.critic_params = normalize_params(self.critic_params)
         self.critic_optimizer = optax.adam(learning_rate)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
 
         # Actor
         self.actor_params = self.actor.init(actor_key, obs)
+        self.actor_params = normalize_params(self.actor_params)
         self.actor_optimizer = optax.adam(learning_rate)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
 
@@ -136,9 +139,7 @@ class DistISSAC:
         )
         critic_updates, critic_opt_state = self.critic_optimizer.update(critic_grads, critic_opt_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
-        critic_params = tree_map_until_match(
-            f=lambda x: l2normalize_layer(x), tree=critic_params, target_re="hyper_dense", keep_values=True
-        )
+        critic_params = normalize_params(critic_params)
 
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
@@ -146,6 +147,7 @@ class DistISSAC:
         )
         actor_updates, actor_opt_state = self.actor_optimizer.update(actor_grads, actor_opt_state)
         actor_params = optax.apply_updates(actor_params, actor_updates)
+        actor_params = normalize_params(actor_params)
 
         # Update entropy coefficient
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)

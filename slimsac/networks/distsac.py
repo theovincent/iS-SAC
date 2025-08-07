@@ -6,8 +6,6 @@ import optax
 
 from slimsac.networks.architectures.simba import SimbaV2CriticNet, SimbaV2ActorNet
 from slimsac.networks.architectures.utils import (
-    l2normalize_layer,
-    tree_map_until_match,
     update_mutable_params,
     normalize_params,
 )
