@@ -17,10 +17,7 @@ def independent_orthogonal(block_size: int = 1, gain: float = 1.0, column_axis: 
 
         subkeys = jax.random.split(key, n_blocks)
         blocks = [
-            nn.initializers.orthogonal(gain, column_axis=column_axis)(
-                k, (fan_in, block_size), dtype
-            )
-            for k in subkeys
+            nn.initializers.orthogonal(gain, column_axis=column_axis)(k, (fan_in, block_size), dtype) for k in subkeys
         ]
         return jnp.concatenate(blocks, axis=-1)
 

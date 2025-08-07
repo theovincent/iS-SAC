@@ -65,3 +65,9 @@ def tree_map_until_match(f, tree, target_re, *rest, keep_structure=True, keep_va
                 ret_tree[k] = subtree
 
     return ret_tree
+
+
+def normalize_params(params):
+    return tree_map_until_match(
+        f=lambda x: l2normalize_layer(x), tree=params, target_re="hyper_dense", keep_values=True
+    )
