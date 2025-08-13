@@ -31,7 +31,6 @@ class ReplayElement(struct.PyTreeNode):
     reward: float
     next_state: npt.NDArray[np.float64]
     is_terminal: bool
-    current_return: float = 0.0
 
     @staticmethod
     def compress(buffer: npt.NDArray) -> npt.NDArray:
@@ -99,12 +98,6 @@ class ReplayBuffer:
         self._clipping = clipping
 
         self._trajectory = collections.deque[TransitionElement](maxlen=self._update_horizon + self._stack_size)
-        self._running_return = 0.0
-
-    def _add_return(self, element: ReplayElement) -> ReplayElement:
-        ret = element.reward + self._gamma * self._running_return
-        self._running_return = ret
-        return element.replace(current_return=ret)
 
     def _terminal_replay_element(self) -> ReplayElement:
         trajectory_len = len(self._trajectory)
@@ -173,25 +166,21 @@ class ReplayBuffer:
                     o_tm1_slice = slice(o_tm1_slice_stop - self._stack_size + 1, o_tm1_slice_stop)
                     # The next state is located udpate_horizon observations after the state
                     o_t_slice = slice(o_tm1_slice.start + self._update_horizon, o_tm1_slice.stop + self._update_horizon)
-                    yield self._add_return(
-                        self._replay_element_from_slices(o_tm1_slice, o_t_slice, o_t_slice.stop >= trajectory_len)
-                    )
+                    yield self._replay_element_from_slices(o_tm1_slice, o_t_slice, o_t_slice.stop >= trajectory_len)
             else:
                 # First replay element is not terminal. It is only the next state that leads to a terminal state.
-                yield self._add_return(self._non_terminal_replay_element())
+                yield self._non_terminal_replay_element()
                 self._trajectory.popleft()
                 while replay_element := self._terminal_replay_element():
-                    yield self._add_return(replay_element)
+                    yield replay_element
                     self._trajectory.popleft()
             self._trajectory.clear()
-            self._running_return = 0.0
         else:
             if replay_element := self._non_terminal_replay_element():
-                yield self._add_return(replay_element)
+                yield replay_element
             # If the transition truncates the trajectory then clear it
             if transition.episode_end:
                 self._trajectory.clear()
-                self._running_return = 0.0
 
     def add(self, transition: TransitionElement, **kwargs: Any) -> None:
         for replay_element in self.accumulate(transition):
@@ -222,12 +211,6 @@ class ReplayBuffer:
 
         batch = jax.tree_util.tree_map(lambda *xs: np.stack(xs), *replay_elements)
         return batch
-
-    def latest(self) -> ReplayElement:
-        """Return the most recently added ReplayElement."""
-        key = next(reversed(self._memory))
-        element = self._memory[key]
-        return element.unpack() if self._compress else element
 
     def update(
         self,

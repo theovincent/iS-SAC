@@ -100,15 +100,8 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         "-n",
         "--n_samples",
         type=int,
-        help="number of collected samples.",
+        help="Number of collected samples.",
         default=1_000_000,
-    )
-    parser.add_argument(
-        "-utd",
-        "--data_to_update",
-        help="Number of data points to collect per online Q-network update.",
-        type=float,
-        default=1,
     )
     parser.add_argument(
         "-fq",
@@ -138,107 +131,6 @@ def add_tau(parser: argparse.ArgumentParser):
     )
 
 
-def add_layer_norm(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-ln",
-        "--layer_norm",
-        help="Flag to add layer norm for each layer.",
-        default=False,
-        action="store_true",
-    )
-
-
-def add_batch_norm(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-bnm",
-        "--batch_norm_mode",
-        help="Batch normalization mode.",
-        type=str,
-        default="no",
-        choices=["no", "bn", "brn"],
-    )
-
-
-def add_n_bellman_iterations(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-nbi",
-        "--n_bellman_iterations",
-        help="Number of bellman iterations to train in parallel. (K)",
-        type=int,
-        default=3,
-    )
-    parser.add_argument(
-        "-atu",
-        "--all_target_update",
-        help="Flag to enable all targets being updated.",
-        default=False,
-        action="store_true",
-    )
-    parser.add_argument(
-        "-lw",
-        "--loss_weights",
-        type=float,
-        nargs="*",
-        help="List of weights for actor and critic loss.",
-        default=None,
-    )
-
-
-def add_simba_parameters(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-snb",
-        "--simba_num_blocks",
-        help="Number of blocks in the SimBa critic network. If 0 then use classical MLP.",
-        type=int,
-        default=2,
-    )
-
-
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
     add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-
-
-@output_added_arguments
-def add_distsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-
-
-@output_added_arguments
-def add_tfsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-
-
-@output_added_arguments
-def add_disttfsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-
-
-@output_added_arguments
-def add_issac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-    add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
-def add_distissac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
-    add_n_bellman_iterations(parser)

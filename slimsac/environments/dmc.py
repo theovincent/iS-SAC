@@ -5,53 +5,6 @@ from gymnasium import spaces
 from gymnasium.wrappers import FlattenObservation
 from shimmy import DmControlCompatibilityV0 as DmControltoGymnasium
 
-# 20 tasks
-DMC_EASY_MEDIUM = [
-    "acrobot-swingup",
-    "cartpole-balance",
-    "cartpole-balance_sparse",
-    "cartpole-swingup",
-    "cartpole-swingup_sparse",
-    "cheetah-run",
-    "finger-spin",
-    "finger-turn_easy",
-    "finger-turn_hard",
-    "fish-swim",
-    "hopper-hop",
-    "hopper-stand",
-    "pendulum-swingup",
-    "quadruped-walk",
-    "quadruped-run",
-    "reacher-easy",
-    "reacher-hard",
-    "walker-stand",
-    "walker-walk",
-    "walker-run",
-]
-
-# 8 tasks
-DMC_SPARSE = [
-    "cartpole-balance_sparse",
-    "cartpole-swingup_sparse",
-    "ball_in_cup-catch",
-    "finger-spin",
-    "finger-turn_easy",
-    "finger-turn_hard",
-    "reacher-easy",
-    "reacher-hard",
-]
-
-# 7 tasks
-DMC_HARD = [
-    "humanoid-stand",
-    "humanoid-walk",
-    "humanoid-run",
-    "dog-stand",
-    "dog-walk",
-    "dog-run",
-    "dog-trot",
-]
-
 
 def make_dmc_env(
     env_name: str,
@@ -89,14 +42,10 @@ class DMC:
         self.n_steps = 0
 
     def step(self, action):
-        self.state, reward_1, absorbing, _, _ = self.env.step(action)
-        if absorbing:
-            self.n_steps += 1
-            return reward_1, absorbing
-        else:
-            self.state, reward_2, absorbing, _, _ = self.env.step(action)
-            self.n_steps += 2
-            return reward_1 + reward_2, absorbing
+        self.state, reward, absorbing, _, _ = self.env.step(action)
+        self.n_steps += 1
+
+        return reward, absorbing
 
     def random_action(self):
         return self.env.action_space.sample()
