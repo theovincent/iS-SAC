@@ -87,7 +87,7 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         "--learning_rate",
         help="Learning rate.",
         type=float,
-        default=1e-3,
+        default=1e-4,
     )
     parser.add_argument(
         "-horizon",
@@ -101,8 +101,19 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         "--n_samples",
         type=int,
         help="Number of collected samples.",
-        default=1_000_000,
+        default=500_000,
     )
+    parser.add_argument(
+        "-tau",
+        "--tau",
+        help="Tau in target update.",
+        type=float,
+        default=5e-3,
+    )
+
+
+@output_added_arguments
+def add_sac_arguments(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-fq",
         "--features_qf",
@@ -121,16 +132,6 @@ def add_base_arguments(parser: argparse.ArgumentParser):
     )
 
 
-def add_tau(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-tau",
-        "--tau",
-        help="Tau in target update.",
-        type=float,
-        default=5e-3,
-    )
-
-
 @output_added_arguments
-def add_sac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
+def add_simba_arguments(parser: argparse.ArgumentParser):
+    pass

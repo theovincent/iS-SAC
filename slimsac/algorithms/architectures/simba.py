@@ -1,0 +1,64 @@
+import flax.linen as nn
+import jax.numpy as jnp
+import jax
+
+
+class SimbaCriticNet(nn.Module):
+    hidden_dim = 512
+
+    @nn.compact
+    def __call__(self, state: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
+        x = jnp.concatenate([jnp.squeeze(state), action], -1)
+        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        for _ in range(2):
+            res = x
+            x = nn.LayerNorm()(x)
+            x = nn.Dense(self.hidden_dim * 4, kernel_init=nn.initializers.he_normal())(x)
+            x = nn.relu(x)
+            x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
+            x = res + x
+        x = nn.LayerNorm()(x)
+        x = nn.Dense(1, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        return x
+
+
+class SimbaActorNet(nn.Module):
+    action_dim: int
+    hidden_dim = 128
+    min_log_stds = -10
+    max_log_stds = 2
+
+    @nn.compact
+    def __call__(self, state: jnp.ndarray, noise_key) -> tuple[jnp.ndarray, jnp.ndarray]:
+        x = jnp.squeeze(state)
+        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        res = x
+        x = nn.LayerNorm()(x)
+        x = nn.Dense(self.hidden_dim * 4, kernel_init=nn.initializers.he_normal(), dtype=self.dtype)(x)
+        x = nn.relu(x)
+        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal(), dtype=self.dtype)(x)
+        x = res + x
+        x = nn.LayerNorm()(x)
+
+        means = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+
+        if noise_key is None:  # deterministic
+            return means, 1
+        else:
+            log_stds_unclipped = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+            # Apply tanh to prediction (output in [-1, 1]) and then scale (output in [min_log_stds, max_log_stds])
+            log_stds = self.min_log_stds + (self.max_log_stds - self.min_log_stds) / 2 * (
+                1 + nn.tanh(log_stds_unclipped)
+            )
+            stds = jnp.exp(log_stds)
+
+            noise = jax.random.normal(noise_key, shape=(self.action_dim,))
+            action_pre_tanh = means + stds * noise
+            action = jnp.tanh(action_pre_tanh)
+
+            # Gaussian log-prob
+            log_prob_uncorrected = jax.scipy.stats.norm.logpdf(action_pre_tanh, means, stds * noise)
+            # d tanh^{-1}(y) / dy = 1 / (1 - y^2)
+            log_prob = log_prob_uncorrected - jnp.log(1 - action**2 + 1e-6)
+
+            return action, jnp.sum(log_prob, axis=-1)
