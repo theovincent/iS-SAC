@@ -145,6 +145,16 @@ def add_mlp_layer_norm_argument(parser: argparse.ArgumentParser):
     )
 
 
+def add_n_bellman_iterations(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-nbi",
+        "--n_bellman_iterations",
+        help="Number of bellman iterations to train in parallel. (K)",
+        type=int,
+        default=3,
+    )
+
+
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
@@ -163,3 +173,9 @@ def add_tfsac_arguments(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_tfsimba_arguments(parser: argparse.ArgumentParser):
     pass
+
+
+@output_added_arguments
+def add_issac_arguments(parser: argparse.ArgumentParser):
+    add_mlp_layer_norm_argument(parser)
+    add_n_bellman_iterations(parser)

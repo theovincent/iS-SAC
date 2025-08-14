@@ -9,6 +9,7 @@ class CriticNet(nn.Module):
     features: Sequence[int]
     layer_norm: bool
     batch_norm: bool
+    n_heads: int = 1
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
@@ -24,7 +25,7 @@ class CriticNet(nn.Module):
             x = nn.relu(x)
             if self.batch_norm:
                 x = nn.BatchNorm(use_running_average)(x)
-        return nn.Dense(1)(x)
+        return nn.Dense(self.n_heads)(x)
 
 
 class ActorNet(nn.Module):
