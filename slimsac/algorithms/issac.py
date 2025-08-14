@@ -159,9 +159,11 @@ class iSSAC:
 
         # shape (batch_size, n_bellman_iterations)
         next_q_values = jnp.min(all_q_values[:, batch_size:, :-1], axis=0)
-        # shape (batch_size)
-        targets_ = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
-        # shape (2, batch_size)
+        # shape (batch_size, n_bellman_iterations)
+        targets_ = jax.vmap(self.compute_target, in_axes=(0, 0, None, 0))(
+            samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs
+        )
+        # shape (2, batch_size, n_bellman_iterations)
         targets = jnp.repeat(targets_[jnp.newaxis], 2, axis=0)
         losses = jnp.square(all_q_values[:, :batch_size, 1:] - targets).mean(axis=(0, 1))
 
