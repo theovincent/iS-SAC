@@ -112,7 +112,8 @@ class SAC:
         critic_params = optax.apply_updates(critic_params, critic_updates)
 
         # Update batch_stats
-        critic_params["batch_stats"] = batch_stats["batch_stats"]
+        if "batch_stats" in batch_stats:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
 
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
@@ -150,9 +151,9 @@ class SAC:
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
         batch_size = samples.state.shape[0]
 
-        # shape (2 x batch_size, 2, 1)
+        # shape (2, 2 x batch_size, 1)
         all_q_values_, batch_stats = jax.vmap(
-            partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None), out_axes=1
+            partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None)
         )(
             critic_params,
             jnp.concatenate((samples.state, samples.next_state)),
@@ -160,19 +161,19 @@ class SAC:
         )
         all_q_values = all_q_values_.squeeze(axis=-1)
 
-        # shape (batch_size, 2, 1)
-        next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
-            critic_target_params, samples.next_state, next_actions, use_running_average=True
+        # shape (2, batch_size, 1)
+        next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None))(
+            critic_target_params, samples.next_state, next_actions, True
         )
         # shape (batch_size)
-        next_q_values = jnp.min(next_q_values_double.squeeze(axis=-1), axis=1)
+        next_q_values = jnp.min(next_q_values_double.squeeze(axis=-1), axis=0)
 
         # shape (batch_size)
         targets_ = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
-        # shape (batch_size, 2)
-        targets = jnp.repeat(targets_[:, jnp.newaxis], 2, axis=1)
+        # shape (2, batch_size)
+        targets = jnp.repeat(targets_[jnp.newaxis], 2, axis=0)
 
-        return jnp.square(all_q_values[:batch_size] - targets).mean(), batch_stats
+        return jnp.square(all_q_values[:, :batch_size] - targets).mean(), batch_stats
 
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -184,12 +185,12 @@ class SAC:
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)
 
-        # shape (batch_size, 2, 1)
-        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
-            critic_params, samples.state, actions, use_running_average=True
+        # shape (2, batch_size, 1)
+        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None))(
+            critic_params, samples.state, actions, True
         )
         # shape (batch_size)
-        q_values = jnp.min(q_value_double.squeeze(axis=-1), axis=1)
+        q_values = jnp.min(q_value_double.squeeze(axis=-1), axis=0)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         return losses.mean(), -log_probs.mean()
