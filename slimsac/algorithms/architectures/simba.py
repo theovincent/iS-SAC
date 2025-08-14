@@ -8,7 +8,8 @@ class SimbaCriticNet(nn.Module):
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
-        x = jnp.concatenate([jnp.squeeze(state), action], -1)
+        x = RSObservationNorm()(jnp.squeeze(state))
+        x = jnp.concatenate([x, action], -1)
         x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
         for _ in range(2):
             res = x
@@ -30,13 +31,13 @@ class SimbaActorNet(nn.Module):
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, noise_key) -> tuple[jnp.ndarray, jnp.ndarray]:
-        x = jnp.squeeze(state)
+        x = RSObservationNorm()(jnp.squeeze(state))
         x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
         res = x
         x = nn.LayerNorm()(x)
-        x = nn.Dense(self.hidden_dim * 4, kernel_init=nn.initializers.he_normal(), dtype=self.dtype)(x)
+        x = nn.Dense(self.hidden_dim * 4, kernel_init=nn.initializers.he_normal())(x)
         x = nn.relu(x)
-        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal(), dtype=self.dtype)(x)
+        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
         x = res + x
         x = nn.LayerNorm()(x)
 
@@ -62,3 +63,16 @@ class SimbaActorNet(nn.Module):
             log_prob = log_prob_uncorrected - jnp.log(1 - action**2 + 1e-6)
 
             return action, jnp.sum(log_prob, axis=-1)
+
+
+class RSObservationNorm(nn.Module):
+
+    @nn.compact
+    def __call__(self, x) -> jax.Array:
+        mean = self.variable("running_stats", "mean", lambda: jnp.zeros((x.shape[-1],), dtype=jnp.float32))
+        var = self.variable("running_stats", "var", lambda: jnp.ones((x.shape[-1],), dtype=jnp.float32))
+        count = self.variable("running_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
+
+        mean = jax.lax.stop_gradient(mean.value)
+        var = jax.lax.stop_gradient(var.value)
+        return (x - mean) / jnp.sqrt(var + 1e-8)

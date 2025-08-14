@@ -104,14 +104,18 @@ class Simba:
         critic_loss, critic_grads = jax.value_and_grad(self.critic_loss_on_batch)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_key
         )
-        critic_updates, critic_optimizer_state = self.critic_optimizer.update(critic_grads, critic_optimizer_state)
+        critic_updates, critic_optimizer_state = self.critic_optimizer.update(
+            critic_grads, critic_optimizer_state, critic_params
+        )
         critic_params = optax.apply_updates(critic_params, critic_updates)
 
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_key
         )
-        actor_updates, actor_optimizer_state = self.actor_optimizer.update(actor_grads, actor_optimizer_state)
+        actor_updates, actor_optimizer_state = self.actor_optimizer.update(
+            actor_grads, actor_optimizer_state, actor_params
+        )
         actor_params = optax.apply_updates(actor_params, actor_updates)
 
         # Update entropy coefficient
@@ -176,6 +180,21 @@ class Simba:
     def sample_action(self, state, actor_params, key):
         # only return the action
         return self.actor.apply(actor_params, state, key)[0]
+
+    def update_running_statistics(self, state):
+        mean = self.critic_params["running_stats"]["RSObservationNorm_0"]["mean"]
+        var = self.critic_params["running_stats"]["RSObservationNorm_0"]["var"]
+        count = self.critic_params["running_stats"]["RSObservationNorm_0"]["count"]
+        delta_mean = state.squeeze() - mean
+        delta_var = jnp.square(delta_mean) - var
+
+        # \mu_t = \mu_{t-1} + 1 / t * (o_t - \mu_{t-1}) -> \mu_t = 1 / t \sum_{i=0}^t o_i
+        self.critic_params["running_stats"]["RSObservationNorm_0"]["mean"] = mean + 1 / count * delta_mean
+        # \sigma_t = \sigma_{t-1} + 1 / t * [(o_t - \mu_{t-1})^2 - \sigma_{t-1}] -> \sigma_t = 1 / t \sum_{i=0}^t (o_i - \mu_{i-1})^2
+        self.critic_params["running_stats"]["RSObservationNorm_0"]["var"] = var + 1 / count * delta_var
+        self.critic_params["running_stats"]["RSObservationNorm_0"]["count"] = count + 1
+
+        self.actor_params["running_stats"] = self.critic_params["running_stats"]
 
     def get_logs(self):
         logs = {

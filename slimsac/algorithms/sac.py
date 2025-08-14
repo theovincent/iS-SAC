@@ -192,6 +192,9 @@ class SAC:
         # only return the action
         return self.actor.apply(actor_params, state, key)[0]
 
+    def update_running_statistics(self, state):
+        pass
+
     def get_logs(self):
         logs = {
             "train/critic_loss": self.cumulated_critic_loss,
