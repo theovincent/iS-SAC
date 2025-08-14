@@ -6,6 +6,7 @@ import jax
 class SimbaCriticNet(nn.Module):
     hidden_dim = 512
     batch_norm: bool
+    n_heads: int = 1
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
@@ -25,7 +26,7 @@ class SimbaCriticNet(nn.Module):
             x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
             x = res + x
         x = nn.LayerNorm()(x)
-        return nn.Dense(1, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        return nn.Dense(self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
 
 
 class SimbaActorNet(nn.Module):

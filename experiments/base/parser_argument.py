@@ -179,3 +179,8 @@ def add_tfsimba_arguments(parser: argparse.ArgumentParser):
 def add_issac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
     add_n_bellman_iterations(parser)
+
+
+@output_added_arguments
+def add_issimba_arguments(parser: argparse.ArgumentParser):
+    add_n_bellman_iterations(parser)
