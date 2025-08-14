@@ -143,7 +143,7 @@ class TFSAC:
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
         batch_size = samples.state.shape[0]
 
-        # shape (2, 2 x batch_size, 1)
+        # shape (2, 2 x batch_size, 1) | (2, batch_stats)
         all_q_values_, batch_stats = jax.vmap(
             partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None)
         )(
