@@ -18,6 +18,7 @@ class Simba:
         gamma: float,
         update_horizon: int,
         tau: float,
+        batch_norm: bool,
     ):
         actor_key, critic_key = jax.random.split(key)
 
@@ -25,7 +26,7 @@ class Simba:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks)
-        self.critic = SimbaCriticNet()
+        self.critic = SimbaCriticNet(batch_norm)
         self.critic_params = self.critic.init(critic_key, obs, action)
         self.critic_target_params = self.critic_params.copy()
         self.critic_optimizer = optax.adamw(learning_rate, weight_decay=0.01)
@@ -101,7 +102,7 @@ class Simba:
         critic_key, actor_key = jax.random.split(key, 2)
 
         # Update critic
-        critic_loss, critic_grads = jax.value_and_grad(self.critic_loss_on_batch)(
+        (critic_loss, batch_stats), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_key
         )
         critic_updates, critic_optimizer_state = self.critic_optimizer.update(
@@ -126,6 +127,11 @@ class Simba:
         # Update critic target
         critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
 
+        # Update batch_stats
+        if "batch_stats" in batch_stats:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
+            critic_target_params["batch_stats"] = batch_stats["batch_stats"]
+
         cumulated_critic_loss = (1 - self.tau) * cumulated_critic_loss + self.tau * critic_loss
         cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
         cumulated_entropy_loss = (1 - self.tau) * cumulated_entropy_loss + self.tau * entropy_loss
@@ -145,17 +151,25 @@ class Simba:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
+        batch_size = samples.state.shape[0]
+
+        # shape (2 x batch_size, 1) | (batch_stats)
+        all_q_values_, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
+            critic_params,
+            jnp.concatenate((samples.state, samples.next_state)),
+            jnp.concatenate((samples.action, next_actions)),
+        )
+        all_q_values = all_q_values_.squeeze(axis=-1)
 
         # shape (batch_size)
-        q_values = self.critic.apply(critic_params, samples.state, samples.action).squeeze(axis=-1)
-
-        # shape (batch_size)
-        next_q_values = self.critic.apply(critic_target_params, samples.next_state, next_actions).squeeze(axis=-1)
+        next_q_values = self.critic.apply(
+            critic_target_params, samples.next_state, next_actions, use_running_average=True
+        ).squeeze(axis=-1)
 
         # shape (batch_size)
         targets = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
 
-        return jnp.square(q_values - targets).mean()
+        return jnp.square(all_q_values[:batch_size] - targets).mean(), batch_stats
 
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -168,7 +182,7 @@ class Simba:
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)
 
         # shape (batch_size)
-        q_values = self.critic.apply(critic_params, samples.state, actions).squeeze(axis=-1)
+        q_values = self.critic.apply(critic_params, samples.state, actions, use_running_average=True).squeeze(axis=-1)
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         return losses.mean(), -log_probs.mean()

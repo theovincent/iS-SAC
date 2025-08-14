@@ -43,6 +43,7 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         update_horizon=p["update_horizon"],
         tau=p["tau"],
+        batch_norm=p["batch_norm"],
     )
     train(train_key, p, agent, env, eval_env, rb)
 

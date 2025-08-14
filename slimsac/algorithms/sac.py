@@ -111,10 +111,6 @@ class SAC:
         critic_updates, critic_optimizer_state = self.critic_optimizer.update(critic_grads, critic_optimizer_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
 
-        # Update batch_stats
-        if "batch_stats" in batch_stats:
-            critic_params["batch_stats"] = batch_stats["batch_stats"]
-
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_key
@@ -129,6 +125,11 @@ class SAC:
 
         # Update critic target
         critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
+
+        # Update batch_stats
+        if "batch_stats" in batch_stats:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
+            critic_target_params["batch_stats"] = batch_stats["batch_stats"]
 
         cumulated_critic_loss = (1 - self.tau) * cumulated_critic_loss + self.tau * critic_loss
         cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
@@ -151,7 +152,7 @@ class SAC:
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
         batch_size = samples.state.shape[0]
 
-        # shape (2, 2 x batch_size, 1)
+        # shape (2, 2 x batch_size, 1) | (2, batch_stats)
         all_q_values_, batch_stats = jax.vmap(
             partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None)
         )(

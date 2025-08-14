@@ -5,22 +5,27 @@ import jax
 
 class SimbaCriticNet(nn.Module):
     hidden_dim = 512
+    batch_norm: bool
 
     @nn.compact
-    def __call__(self, state: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
+    def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
         x = RSObservationNorm()(jnp.squeeze(state))
         x = jnp.concatenate([x, action], -1)
+        if self.batch_norm:
+            x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+
         for _ in range(2):
             res = x
             x = nn.LayerNorm()(x)
             x = nn.Dense(self.hidden_dim * 4, kernel_init=nn.initializers.he_normal())(x)
             x = nn.relu(x)
+            if self.batch_norm:
+                x = nn.BatchNorm(use_running_average)(x)
             x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
             x = res + x
         x = nn.LayerNorm()(x)
-        x = nn.Dense(1, kernel_init=nn.initializers.orthogonal(1.0))(x)
-        return x
+        return nn.Dense(1, kernel_init=nn.initializers.orthogonal(1.0))(x)
 
 
 class SimbaActorNet(nn.Module):
