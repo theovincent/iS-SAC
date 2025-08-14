@@ -158,3 +158,8 @@ def add_simba_arguments(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_tfsac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
+
+
+@output_added_arguments
+def add_tfsimba_arguments(parser: argparse.ArgumentParser):
+    pass

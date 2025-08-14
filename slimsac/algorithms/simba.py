@@ -25,7 +25,7 @@ class Simba:
         obs = jnp.zeros(observation_dim, dtype=jnp.float32)
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
-        # Critic (2 Q networks)
+        # Critic
         self.critic = SimbaCriticNet(batch_norm)
         self.critic_params = self.critic.init(critic_key, obs, action)
         self.critic_target_params = self.critic_params.copy()
@@ -125,7 +125,9 @@ class Simba:
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         # Update critic target
-        critic_target_params = optax.incremental_update(critic_params, critic_target_params, self.tau)
+        critic_target_params["params"] = optax.incremental_update(
+            critic_params["params"], critic_target_params["params"], self.tau
+        )
 
         # Update batch_stats
         if "batch_stats" in batch_stats:
@@ -208,6 +210,7 @@ class Simba:
         self.critic_params["running_stats"]["RSObservationNorm_0"]["var"] = var + 1 / count * delta_var
         self.critic_params["running_stats"]["RSObservationNorm_0"]["count"] = count + 1
 
+        self.critic_target_params["running_stats"] = self.critic_params["running_stats"]
         self.actor_params["running_stats"] = self.critic_params["running_stats"]
 
     def get_logs(self):
