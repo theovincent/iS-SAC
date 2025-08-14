@@ -45,6 +45,8 @@ def run(argvs=sys.argv[1:]):
         tau=p["tau"],
         features_pi=p["features_pi"],
         features_qf=p["features_qf"],
+        layer_norm=p["layer_norm"],
+        batch_norm=p["batch_norm"],
     )
     train(train_key, p, agent, env, eval_env, rb)
 

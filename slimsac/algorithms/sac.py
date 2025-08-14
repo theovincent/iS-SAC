@@ -20,6 +20,8 @@ class SAC:
         tau: float,
         features_pi: list,
         features_qf: list,
+        layer_norm: bool,
+        batch_norm: bool,
     ):
         actor_key, critic_key = jax.random.split(key)
 
@@ -27,7 +29,7 @@ class SAC:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic (2 Q networks)
-        self.critic = CriticNet(features_qf)
+        self.critic = CriticNet(features_qf, layer_norm, batch_norm)
         self.critic_params = jax.vmap(self.critic.init, in_axes=(0, None, None))(
             jax.random.split(critic_key, 2), obs, action
         )
@@ -36,7 +38,7 @@ class SAC:
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
 
         # Actor
-        self.actor = ActorNet(features_pi, action_dim)
+        self.actor = ActorNet(features_pi, action_dim, layer_norm)
         self.actor_params = self.actor.init(actor_key, obs, jax.random.PRNGKey(0))
         self.actor_optimizer = optax.adam(learning_rate)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
@@ -103,11 +105,14 @@ class SAC:
         critic_key, actor_key = jax.random.split(key, 2)
 
         # Update critic
-        critic_loss, critic_grads = jax.value_and_grad(self.critic_loss_on_batch)(
+        (critic_loss, batch_stats), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_key
         )
         critic_updates, critic_optimizer_state = self.critic_optimizer.update(critic_grads, critic_optimizer_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
+
+        # Update batch_stats
+        critic_params["batch_stats"] = batch_stats["batch_stats"]
 
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
@@ -143,16 +148,21 @@ class SAC:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
+        batch_size = samples.state.shape[0]
 
-        # shape (batch_size, 2, 1)
-        q_values = jax.vmap(self.critic.apply, in_axes=(0, None, None), out_axes=1)(
-            critic_params, samples.state, samples.action
+        # shape (2 x batch_size, 2, 1)
+        all_q_values_, batch_stats = jax.vmap(
+            partial(self.critic.apply, mutable=["batch_stats"]), in_axes=(0, None, None), out_axes=1
+        )(
+            critic_params,
+            jnp.concatenate((samples.state, samples.next_state)),
+            jnp.concatenate((samples.action, next_actions)),
         )
-        q_values = q_values.squeeze(axis=-1)
+        all_q_values = all_q_values_.squeeze(axis=-1)
 
         # shape (batch_size, 2, 1)
-        next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None), out_axes=1)(
-            critic_target_params, samples.next_state, next_actions
+        next_q_values_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+            critic_target_params, samples.next_state, next_actions, use_running_average=True
         )
         # shape (batch_size)
         next_q_values = jnp.min(next_q_values_double.squeeze(axis=-1), axis=1)
@@ -162,7 +172,7 @@ class SAC:
         # shape (batch_size, 2)
         targets = jnp.repeat(targets_[:, jnp.newaxis], 2, axis=1)
 
-        return jnp.square(q_values - targets).mean()
+        return jnp.square(all_q_values[:batch_size] - targets).mean(), batch_stats
 
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -175,8 +185,8 @@ class SAC:
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)
 
         # shape (batch_size, 2, 1)
-        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None), out_axes=1)(
-            critic_params, samples.state, actions
+        q_value_double = jax.vmap(self.critic.apply, in_axes=(0, None, None, None), out_axes=1)(
+            critic_params, samples.state, actions, use_running_average=True
         )
         # shape (batch_size)
         q_values = jnp.min(q_value_double.squeeze(axis=-1), axis=1)

@@ -110,10 +110,16 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         type=float,
         default=5e-3,
     )
+    parser.add_argument(
+        "-bn",
+        "--batch_norm",
+        help="Flag to add batch norm.",
+        default=False,
+        action="store_true",
+    )
 
 
-@output_added_arguments
-def add_sac_arguments(parser: argparse.ArgumentParser):
+def add_mlp_layer_norm_argument(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-fq",
         "--features_qf",
@@ -130,8 +136,25 @@ def add_sac_arguments(parser: argparse.ArgumentParser):
         help="List of features for the actor.",
         default=[256, 256],
     )
+    parser.add_argument(
+        "-ln",
+        "--layer_norm",
+        help="Flag to add layer norm.",
+        default=False,
+        action="store_true",
+    )
+
+
+@output_added_arguments
+def add_sac_arguments(parser: argparse.ArgumentParser):
+    add_mlp_layer_norm_argument(parser)
 
 
 @output_added_arguments
 def add_simba_arguments(parser: argparse.ArgumentParser):
     pass
+
+
+@output_added_arguments
+def add_tfsac_arguments(parser: argparse.ArgumentParser):
+    add_mlp_layer_norm_argument(parser)

@@ -7,27 +7,39 @@ import jax
 
 class CriticNet(nn.Module):
     features: Sequence[int]
+    layer_norm: bool
+    batch_norm: bool
 
     @nn.compact
-    def __call__(self, state: jnp.ndarray, action: jnp.ndarray) -> jnp.ndarray:
+    def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
         x = jnp.squeeze(state)
         x = jnp.concatenate([x, action], -1)
+        if self.batch_norm:
+            x = nn.BatchNorm(use_running_average)(x)
+
         for n_units in self.features:
             x = nn.Dense(n_units)(x)
+            if self.layer_norm:
+                x = nn.LayerNorm()(x)
             x = nn.relu(x)
-        x = nn.Dense(1)(x)
-        return x
+            if self.batch_norm:
+                x = nn.BatchNorm(use_running_average)(x)
+        return nn.Dense(1)(x)
 
 
 class ActorNet(nn.Module):
     features: Sequence[int]
     action_dim: int
+    layer_norm: bool
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, noise_key) -> tuple[jnp.ndarray, jnp.ndarray]:
         x = jnp.squeeze(state)
+
         for n_units in self.features:
             x = nn.Dense(n_units)(x)
+            if self.layer_norm:
+                x = nn.LayerNorm()(x)
             x = nn.relu(x)
 
         mean = nn.Dense(self.action_dim)(x)
