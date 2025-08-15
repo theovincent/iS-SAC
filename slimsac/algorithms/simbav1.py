@@ -110,6 +110,11 @@ class SimbaV1:
         )
         critic_params = optax.apply_updates(critic_params, critic_updates)
 
+        # Update batch_stats
+        if "batch_stats" in batch_stats:
+            critic_params["batch_stats"] = batch_stats["batch_stats"]
+            critic_target_params["batch_stats"] = batch_stats["batch_stats"]
+
         # Update actor
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_key
@@ -128,11 +133,6 @@ class SimbaV1:
         critic_target_params["params"] = optax.incremental_update(
             critic_params["params"], critic_target_params["params"], self.tau
         )
-
-        # Update batch_stats
-        if "batch_stats" in batch_stats:
-            critic_params["batch_stats"] = batch_stats["batch_stats"]
-            critic_target_params["batch_stats"] = batch_stats["batch_stats"]
 
         cumulated_critic_loss = (1 - self.tau) * cumulated_critic_loss + self.tau * critic_loss
         cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
