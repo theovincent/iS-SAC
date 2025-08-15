@@ -25,7 +25,7 @@ class CriticNet(nn.Module):
             x = nn.relu(x)
             if self.batch_norm:
                 x = nn.BatchNorm(use_running_average)(x)
-        return nn.Dense("last_layer", self.n_heads)(x)
+        return nn.Dense(name="last_layer", features=self.n_heads)(x)
 
 
 class ActorNet(nn.Module):

@@ -34,7 +34,7 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
 
         if n_training_steps >= p["learning_starts"]:
             for _ in range(env.action_repeat):
-                key, update_key = jax.randon.split(update_key)
+                key, update_key = jax.random.split(update_key)
                 agent.update_online_params(rb, key)
 
             if n_training_steps % 10_000 == 0:

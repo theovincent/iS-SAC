@@ -26,7 +26,7 @@ class SimbaV1CriticNet(nn.Module):
             x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
             x = res + x
         x = nn.LayerNorm()(x)
-        return nn.Dense("last_layer", self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        return nn.Dense(name="last_layer", features=self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
 
 
 class SimbaV1ActorNet(nn.Module):

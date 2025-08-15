@@ -119,8 +119,8 @@ class TFSimbaV1:
 
         # Update entropy coefficient
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
-        entropy_updates, entropy_optimizer_state = self.entropy_optimizer.update(entropy_grads, entropy_optimizer_state)
-        log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates, log_ent_coef)
+        entropy_updates, entropy_optimizer_state = self.entropy_optimizer.update(entropy_grads, entropy_optimizer_state, log_ent_coef)
+        log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         cumulated_critic_loss = (1 - self.tau) * cumulated_critic_loss + self.tau * critic_loss
         cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
