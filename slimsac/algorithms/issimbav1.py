@@ -53,33 +53,31 @@ class iSSimbaV1:
         self.cumulated_entropy_loss = 0
 
     def update_online_params(self, replay_buffer: ReplayBuffer, key):
-        # replay ratio = 2
-        for _ in range(2):
-            batch_samples = replay_buffer.sample()
+        batch_samples = replay_buffer.sample()
 
-            (
-                self.critic_params,
-                self.actor_params,
-                self.log_ent_coef,
-                self.critic_optimizer_state,
-                self.actor_optimizer_state,
-                self.entropy_optimizer_state,
-                self.cumulated_critic_losses,
-                self.cumulated_actor_loss,
-                self.cumulated_entropy_loss,
-            ) = self.learn_on_batch(
-                self.critic_params,
-                self.actor_params,
-                self.log_ent_coef,
-                self.critic_optimizer_state,
-                self.actor_optimizer_state,
-                self.entropy_optimizer_state,
-                self.cumulated_critic_losses,
-                self.cumulated_actor_loss,
-                self.cumulated_entropy_loss,
-                batch_samples,
-                key,
-            )
+        (
+            self.critic_params,
+            self.actor_params,
+            self.log_ent_coef,
+            self.critic_optimizer_state,
+            self.actor_optimizer_state,
+            self.entropy_optimizer_state,
+            self.cumulated_critic_losses,
+            self.cumulated_actor_loss,
+            self.cumulated_entropy_loss,
+        ) = self.learn_on_batch(
+            self.critic_params,
+            self.actor_params,
+            self.log_ent_coef,
+            self.critic_optimizer_state,
+            self.actor_optimizer_state,
+            self.entropy_optimizer_state,
+            self.cumulated_critic_losses,
+            self.cumulated_actor_loss,
+            self.cumulated_entropy_loss,
+            batch_samples,
+            key,
+        )
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(

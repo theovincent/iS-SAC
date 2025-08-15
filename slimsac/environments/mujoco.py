@@ -9,6 +9,7 @@ class Mujoco:
         self.observation_dim = self.env.observation_space.shape[0]
         self.action_dim = self.env.action_space.shape[0]
         self.env.action_space.seed(seed)
+        self.action_repeat = 1
 
     # Called when stored in the replay buffer
     @property
