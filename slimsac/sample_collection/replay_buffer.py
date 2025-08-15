@@ -69,7 +69,6 @@ class ReplayElement(struct.PyTreeNode):
 
 
 class ReplayBuffer:
-
     def __init__(
         self,
         sampling_distribution,

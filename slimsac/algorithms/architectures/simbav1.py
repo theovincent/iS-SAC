@@ -72,7 +72,6 @@ class SimbaV1ActorNet(nn.Module):
 
 
 class RSObservationNorm(nn.Module):
-
     @nn.compact
     def __call__(self, x) -> jax.Array:
         mean = self.variable("running_stats", "mean", lambda: jnp.zeros((x.shape[-1],), dtype=jnp.float32))

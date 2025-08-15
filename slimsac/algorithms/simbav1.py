@@ -124,7 +124,9 @@ class SimbaV1:
 
         # Update entropy coefficient
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
-        entropy_updates, entropy_optimizer_state = self.entropy_optimizer.update(entropy_grads, entropy_optimizer_state, log_ent_coef)
+        entropy_updates, entropy_optimizer_state = self.entropy_optimizer.update(
+            entropy_grads, entropy_optimizer_state, log_ent_coef
+        )
         log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
 
         # Update critic target

@@ -37,7 +37,6 @@ class UniformSamplingDistribution:
         self._key_to_index.pop(self._index_to_key.pop())
 
     def sample(self, size: int):
-
         assert self._index_to_key, ValueError("No keys to sample from.")
 
         indices = self._rng_key.integers(len(self._index_to_key), size=size)
