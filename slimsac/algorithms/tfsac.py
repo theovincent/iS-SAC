@@ -159,6 +159,7 @@ class TFSAC:
         targets_ = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
         # shape (2, batch_size)
         targets = jnp.repeat(targets_[jnp.newaxis], 2, axis=0)
+        targets = jax.lax.stop_gradient(targets)
 
         return jnp.square(all_q_values[:, :batch_size] - targets).mean(), batch_stats
 

@@ -154,6 +154,7 @@ class TFSimbaV1:
 
         # shape (batch_size)
         targets = self.compute_target(samples, all_q_values[batch_size:], jnp.exp(log_ent_coef), next_log_probs)
+        targets = jax.lax.stop_gradient(targets)
 
         return jnp.square(all_q_values[:batch_size] - targets).mean(), batch_stats
 

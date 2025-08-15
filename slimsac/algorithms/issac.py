@@ -164,6 +164,7 @@ class iSSAC:
         )
         # shape (2, batch_size, n_bellman_iterations)
         targets = jnp.repeat(targets_[jnp.newaxis], 2, axis=0)
+        targets = jax.lax.stop_gradient(targets)
         losses = jnp.square(all_q_values[:, :batch_size, 1:] - targets).mean(axis=(0, 1))
 
         return losses.sum(), (losses, batch_stats)
