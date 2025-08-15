@@ -159,7 +159,7 @@ class iSSimbaV1:
         targets = jax.vmap(self.compute_target, in_axes=(0, 0, None, 0))(
             samples, all_q_values[batch_size:, :-1], jnp.exp(log_ent_coef), next_log_probs
         )
-        losses = jnp.square(all_q_values[:batch_size, 1:] - targets).mean(axis=(0, 1))
+        losses = jnp.square(all_q_values[:batch_size, 1:] - targets).mean(axis=0)
 
         return losses.sum(), (losses, batch_stats)
 
