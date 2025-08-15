@@ -4,11 +4,11 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from slimsac.algorithms.architectures.simba import SimbaCriticNet, SimbaActorNet
+from slimsac.algorithms.architectures.simbav1 import SimbaV1CriticNet, SimbaV1ActorNet
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
-class iSSimba:
+class iSSimbaV1:
     def __init__(
         self,
         key: jax.random.PRNGKey,
@@ -28,13 +28,13 @@ class iSSimba:
         self.last_idx_mlp = 5
 
         # Critic
-        self.critic = SimbaCriticNet(batch_norm, n_bellman_iterations + 1)
+        self.critic = SimbaV1CriticNet(batch_norm, n_bellman_iterations + 1)
         self.critic_params = self.critic.init(critic_key, obs, action)
         self.critic_optimizer = optax.adamw(learning_rate, weight_decay=0.01)
         self.critic_optimizer_state = self.critic_optimizer.init(self.critic_params)
 
         # Actor
-        self.actor = SimbaActorNet(action_dim)
+        self.actor = SimbaV1ActorNet(action_dim)
         self.actor_params = self.actor.init(actor_key, obs, jax.random.PRNGKey(0))
         self.actor_optimizer = optax.adamw(learning_rate, weight_decay=0.01)
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)

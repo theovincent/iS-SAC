@@ -3,7 +3,7 @@ import jax.numpy as jnp
 import jax
 
 
-class SimbaCriticNet(nn.Module):
+class SimbaV1CriticNet(nn.Module):
     hidden_dim = 512
     batch_norm: bool
     n_heads: int = 1
@@ -29,7 +29,7 @@ class SimbaCriticNet(nn.Module):
         return nn.Dense(self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
 
 
-class SimbaActorNet(nn.Module):
+class SimbaV1ActorNet(nn.Module):
     action_dim: int
     hidden_dim = 128
     min_log_stds = -10

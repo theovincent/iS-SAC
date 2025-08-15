@@ -9,7 +9,7 @@ import jax
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
 from slimsac.environments.mujoco import Mujoco
-from slimsac.algorithms.tfsimba import TFSimba
+from slimsac.algorithms.tfsimbav1 import TFSimbaV1
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 
@@ -35,7 +35,7 @@ def run(argvs=sys.argv[1:]):
         gamma=p["gamma"],
         compress=False,
     )
-    agent = TFSimba(
+    agent = TFSimbaV1(
         q_key,
         env.observation_dim,
         env.action_dim,

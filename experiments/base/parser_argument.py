@@ -161,7 +161,7 @@ def add_sac_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_simba_arguments(parser: argparse.ArgumentParser):
+def add_simbav1_arguments(parser: argparse.ArgumentParser):
     pass
 
 
@@ -171,7 +171,7 @@ def add_tfsac_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_tfsimba_arguments(parser: argparse.ArgumentParser):
+def add_tfsimbav1_arguments(parser: argparse.ArgumentParser):
     pass
 
 
@@ -182,5 +182,5 @@ def add_issac_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_issimba_arguments(parser: argparse.ArgumentParser):
+def add_issimbav1_arguments(parser: argparse.ArgumentParser):
     add_n_bellman_iterations(parser)
