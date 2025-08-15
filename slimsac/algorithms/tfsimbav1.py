@@ -186,12 +186,13 @@ class TFSimbaV1:
         var = self.critic_params["running_stats"]["RSObservationNorm_0"]["var"]
         count = self.critic_params["running_stats"]["RSObservationNorm_0"]["count"]
         delta_mean = state.squeeze() - mean
-        delta_var = jnp.square(delta_mean) - var
 
         # \mu_t = \mu_{t-1} + 1 / t * (o_t - \mu_{t-1}) -> \mu_t = 1 / t \sum_{i=0}^t o_i
         self.critic_params["running_stats"]["RSObservationNorm_0"]["mean"] = mean + 1 / count * delta_mean
-        # \sigma_t = \sigma_{t-1} + 1 / t * [(o_t - \mu_{t-1})^2 - \sigma_{t-1}] -> \sigma_t = 1 / t \sum_{i=0}^t (o_i - \mu_{i-1})^2
-        self.critic_params["running_stats"]["RSObservationNorm_0"]["var"] = var + 1 / count * delta_var
+        # \sigma_t = (t - 1) / t * [\sigma_{t-1} + 1 / t * (o_t - \mu_{t-1})^2]
+        self.critic_params["running_stats"]["RSObservationNorm_0"]["var"] = (
+            (count - 1) / count * (var + jnp.square(delta_mean) / count)
+        )
         self.critic_params["running_stats"]["RSObservationNorm_0"]["count"] = count + 1
 
         self.actor_params["running_stats"] = self.critic_params["running_stats"]
