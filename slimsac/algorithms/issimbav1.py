@@ -25,7 +25,6 @@ class iSSimbaV1:
 
         obs = jnp.zeros(observation_dim, dtype=jnp.float32)
         action = jnp.zeros(action_dim, dtype=jnp.float32)
-        self.last_idx_mlp = 5
 
         # Critic
         self.critic = SimbaV1CriticNet(batch_norm, n_bellman_iterations + 1)
@@ -187,16 +186,14 @@ class iSSimbaV1:
         # Shift the last weight matrix with shape (last_feature, 1 + n_bellman_iterations)
         # Reminder: 1 + self.n_bellman_iterations = [\bar{Q_0}, Q_1, ..., Q_K]
         # Here we shifting: \bar{Q_0} <- \tau Q_1 + (1 - \tau) \bar{Q_0}
-        kernel = params["params"][f"Dense_{self.last_idx_mlp}"]["kernel"]
-        params["params"][f"Dense_{self.last_idx_mlp}"]["kernel"] = kernel.at[:, 0].set(
+        kernel = params["params"]["last_layer"]["kernel"]
+        params["params"]["last_layer"]["kernel"] = kernel.at[:, 0].set(
             optax.incremental_update(kernel[:, 1], kernel[:, 0], self.tau)
         )
 
         # Shift the last bias vector with shape (1 + n_bellman_iterations)
-        bias = params["params"][f"Dense_{self.last_idx_mlp}"]["bias"]
-        params["params"][f"Dense_{self.last_idx_mlp}"]["bias"] = bias.at[0].set(
-            optax.incremental_update(bias[1], bias[0], self.tau)
-        )
+        bias = params["params"]["last_layer"]["bias"]
+        params["params"]["last_layer"]["bias"] = bias.at[0].set(optax.incremental_update(bias[1], bias[0], self.tau))
 
         return params
 
