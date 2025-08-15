@@ -1,6 +1,7 @@
 import flax.linen as nn
 import jax.numpy as jnp
 import jax
+from slimsac.algorithms.architectures.simbav1 import RSObservationNorm
 
 
 class SimbaV2CriticNet(nn.Module):
@@ -16,8 +17,9 @@ class SimbaV2CriticNet(nn.Module):
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
 
+        # -- Embedder -- #
         # Shift: (x.shape[:-1] + (1,)) = (batch_size, 1) OR (1,)
-        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,))) * 3, axis=-1)
+        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,))) * 3.0, axis=-1)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
         scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim)), self.hidden_dim)
@@ -27,6 +29,7 @@ class SimbaV2CriticNet(nn.Module):
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
 
+        # -- Encoder -- #
         for idx_block in range(2):
             res = x
 
@@ -40,6 +43,8 @@ class SimbaV2CriticNet(nn.Module):
             )
             x = scaler * x
             x = nn.relu(x) + 1e-8
+            if self.batch_norm:
+                x = nn.BatchNorm(use_running_average)(x)
             x = nn.Dense(
                 features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
             )(x)
@@ -54,10 +59,17 @@ class SimbaV2CriticNet(nn.Module):
             x = res + scale * scaler * (x - res)
             x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
+        # -- Predictor -- #
+        if self.batch_norm:
+            x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
         scaler = self.param("scaler_predictor", nn.initializers.constant(1.0), self.hidden_dim)
         x = scaler * x
-        x = nn.Dense(features=self.n_heads * self.n_bins, kernel_init=nn.initializers.orthogonal(column_axis=0))(x)
+        x = nn.Dense(
+            name="last_layer",
+            features=self.n_heads * self.n_bins,
+            kernel_init=nn.initializers.orthogonal(column_axis=0),
+        )(x)
         # Reshape: (x.shape[:-1] + (n_heads, n_bins)) = (batch_size, n_heads, n_bins) OR (n_heads, n_bins)
         x = x.reshape((x.shape[:-1] + (self.n_heads, self.n_bins)))
 
@@ -73,6 +85,33 @@ class SimbaV2ActorNet(nn.Module):
     @nn.compact
     def __call__(self, state: jnp.ndarray, noise_key) -> tuple[jnp.ndarray, jnp.ndarray]:
         x = RSObservationNorm()(jnp.squeeze(state))
+        # -- Embedder -- #
+        # Shift: (x.shape[:-1] + (1,)) = (batch_size, 1) OR (1,)
+        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,))) * 3.0, axis=-1)
+        x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+        x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
+        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim)), self.hidden_dim)
+        x = scaler * x
+        x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+
+        # -- Encoder -- #
+        res = x
+        x = nn.Dense(
+            features=self.hidden_dim * 4, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
+        )(x)
+        scaler = self.param(
+            "scaler", nn.initializers.constant(jnp.sqrt(2 / (self.hidden_dim * 4))), self.hidden_dim * 4
+        )
+        x = scaler * x
+        x = nn.relu(x) + 1e-8
+        x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
+        x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+
+        scaler = self.param("scaler_interp", nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim)), self.hidden_dim)
+        scale = (1 / 3) / (1 / jnp.sqrt(self.hidden_dim))
+        x = res + scale * scaler * (x - res)
+        x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+
         x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
         res = x
         x = nn.LayerNorm()(x)
@@ -82,12 +121,26 @@ class SimbaV2ActorNet(nn.Module):
         x = res + x
         x = nn.LayerNorm()(x)
 
-        means = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        # -- Predictor -- #
+        means = nn.Dense(
+            features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
+        )(x)
+        scaler = self.param("scaler_mean", nn.initializers.constant(1.0), self.hidden_dim)
+        means = scaler * means
+        means = nn.Dense(features=self.action_dim, kernel_init=nn.initializers.orthogonal(column_axis=0))(means)
 
         if noise_key is None:  # deterministic
             return means, 1
         else:
-            log_stds_unclipped = nn.Dense(self.action_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+            stds = nn.Dense(
+                features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
+            )(x)
+            scaler = self.param("scaler_mean", nn.initializers.constant(1.0), self.hidden_dim)
+            stds = scaler * stds
+            log_stds_unclipped = nn.Dense(
+                features=self.action_dim, kernel_init=nn.initializers.orthogonal(column_axis=0)
+            )(stds)
+
             # Apply tanh to prediction (output in [-1, 1]) and then scale (output in [min_log_stds, max_log_stds])
             log_stds = self.min_log_stds + (self.max_log_stds - self.min_log_stds) / 2 * (
                 1 + nn.tanh(log_stds_unclipped)
@@ -104,15 +157,3 @@ class SimbaV2ActorNet(nn.Module):
             log_prob = log_prob_uncorrected - jnp.log(1 - action**2 + 1e-6)
 
             return action, jnp.sum(log_prob, axis=-1)
-
-
-class RSObservationNorm(nn.Module):
-    @nn.compact
-    def __call__(self, x) -> jax.Array:
-        mean = self.variable("running_stats", "mean", lambda: jnp.zeros((x.shape[-1],), dtype=jnp.float32))
-        var = self.variable("running_stats", "var", lambda: jnp.ones((x.shape[-1],), dtype=jnp.float32))
-        count = self.variable("running_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
-
-        mean = jax.lax.stop_gradient(mean.value)
-        var = jax.lax.stop_gradient(var.value)
-        return (x - mean) / jnp.sqrt(var + 1e-8)
