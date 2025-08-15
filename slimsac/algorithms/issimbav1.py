@@ -41,7 +41,7 @@ class iSSimbaV1:
 
         # Entropy coefficient
         self.log_ent_coef = jnp.log(0.01)
-        self.entropy_optimizer = optax.adam(learning_rate)
+        self.entropy_optimizer = optax.adamw(learning_rate, weight_decay=0.01)
         self.entropy_optimizer_state = self.entropy_optimizer.init(self.log_ent_coef)
         self.target_entropy = -np.float32(action_dim) / 2
 
@@ -124,7 +124,7 @@ class iSSimbaV1:
         # Update entropy coefficient
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
         entropy_updates, entropy_optimizer_state = self.entropy_optimizer.update(entropy_grads, entropy_optimizer_state)
-        log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates)
+        log_ent_coef = optax.apply_updates(log_ent_coef, entropy_updates, log_ent_coef)
 
         # Update critic target head
         critic_params = self.soft_shift_params(critic_params)
