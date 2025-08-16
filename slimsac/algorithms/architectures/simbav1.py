@@ -15,6 +15,8 @@ class SimbaV1CriticNet(nn.Module):
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
+        if self.batch_norm:
+            x = nn.BatchNorm(use_running_average)(x)
 
         for _ in range(2):
             res = x
