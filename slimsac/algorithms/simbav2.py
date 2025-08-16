@@ -167,23 +167,36 @@ class SimbaV2:
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
         batch_size = samples.state.shape[0]
 
-        # shape (2 x batch_size, 1) | (batch_stats)
-        all_q_values_, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
+        # shape (2 x batch_size, 1, n_bins) | (batch_stats)
+        all_probs_q_values_, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
             critic_params,
             jnp.concatenate((samples.state, samples.next_state)),
             jnp.concatenate((samples.action, next_actions)),
         )
-        all_q_values = all_q_values_.squeeze(axis=-1)
+        all_probs_q_values = all_probs_q_values_.squeeze(axis=1)
 
-        # shape (batch_size)
-        next_q_values = self.critic.apply(
+        # shape (batch_size, n_bins)
+        next_probs_q_values = self.critic.apply(
             critic_target_params, samples.next_state, next_actions, use_running_average=True
-        ).squeeze(axis=-1)
+        ).squeeze(axis=1)
 
-        # shape (batch_size)
-        targets = self.compute_target(samples, next_q_values, jnp.exp(log_ent_coef), next_log_probs)
+        # Compute target locations and project them back to the bins location
+        # shape (batch_size, n_bins)
+        targets_locations_ = jax.vmap(self.compute_target, in_axes=(0, None, None, 0))(
+            samples, self.critic.bins, jnp.exp(log_ent_coef), next_log_probs
+        )
+        targets_locations = jnp.clip(targets_locations_, self.critic.bins[0], self.critic.bins[-1])
 
-        return jnp.square(all_q_values[:batch_size] - targets).mean(), batch_stats
+        def projection(bin_location):
+            # Distance to bin location. shape (batch_size, n_bins)
+            distances_to_bin = np.abs(targets_locations - bin_location) / (self.critic.bins[1] - self.critic.bins[0])
+            # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size)
+            return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * next_probs_q_values, axis=1)
+
+        # shape (batch_size, n_bins)
+        targets_probs = jax.vmap(projection, out_axes=1)(self.critic.bins)
+
+        return -jnp.sum(targets_probs * jnp.log(all_probs_q_values[:batch_size]), axis=1).mean(), batch_stats
 
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -195,8 +208,11 @@ class SimbaV2:
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)
 
-        # shape (batch_size)
-        q_values = self.critic.apply(critic_params, samples.state, actions, use_running_average=True).squeeze(axis=-1)
+        # shape (batch_size, n_bins)
+        q_bins_probs = self.critic.apply(critic_params, samples.state, actions, use_running_average=True).squeeze(
+            axis=1
+        )
+        q_values = q_bins_probs @ self.critic.bins
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values
         return losses.mean(), -log_probs.mean()
