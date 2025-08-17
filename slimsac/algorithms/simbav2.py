@@ -4,7 +4,8 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from slimsac.algorithms.architectures.simbav2 import SimbaV2CriticNet, SimbaV2ActorNet
+from slimsac.algorithms.architectures.simbav1 import update_mean_var_stats
+from slimsac.algorithms.architectures.simbav2 import SimbaV2CriticNet, SimbaV2ActorNet, update_g_g_max_stats
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -182,8 +183,8 @@ class SimbaV2:
 
         # Compute target locations and project them back to the bins location
         # shape (batch_size, n_bins)
-        targets_locations_ = jax.vmap(self.compute_target, in_axes=(0, None, None, 0))(
-            samples, self.critic.bins, jnp.exp(log_ent_coef), next_log_probs
+        targets_locations_ = jax.vmap(self.compute_target, in_axes=(None, 0, None, None, 0))(
+            critic_target_params, samples, self.critic.bins, jnp.exp(log_ent_coef), next_log_probs
         )
         targets_locations = jnp.clip(targets_locations_, self.critic.bins[0], self.critic.bins[-1])
 
@@ -199,9 +200,10 @@ class SimbaV2:
         return -jnp.sum(targets_probs * jnp.log(all_probs_q_values[:batch_size]), axis=1).mean(), batch_stats
 
     def compute_target(
-        self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
+        self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
     ):
-        return samples.reward + (1 - samples.is_terminal) * (self.gamma**self.update_horizon) * (
+        normalized_reward = self.critic.apply(params, samples.reward, method=self.critic.normalize_reward)
+        return normalized_reward + (1 - samples.is_terminal) * (self.gamma**self.update_horizon) * (
             next_q_values - ent_coef * next_log_probs
         )
 
@@ -225,22 +227,25 @@ class SimbaV2:
         # only return the action
         return self.actor.apply(actor_params, state, key)[0]
 
-    def update_running_statistics(self, state):
-        mean = self.critic_params["running_stats"]["RSObservationNorm_0"]["mean"]
-        var = self.critic_params["running_stats"]["RSObservationNorm_0"]["var"]
-        count = self.critic_params["running_stats"]["RSObservationNorm_0"]["count"]
-        delta_mean = state.squeeze() - mean
-
-        # \mu_t = \mu_{t-1} + 1 / t * (o_t - \mu_{t-1}) -> \mu_t = 1 / t \sum_{i=0}^t o_i
-        self.critic_params["running_stats"]["RSObservationNorm_0"]["mean"] = mean + 1 / count * delta_mean
-        # \sigma_t = (t - 1) / t * [\sigma_{t-1} + 1 / t * (o_t - \mu_{t-1})^2]
-        self.critic_params["running_stats"]["RSObservationNorm_0"]["var"] = (
-            (count - 1) / count * (var + jnp.square(delta_mean) / count)
+    def update_observation_statistics(self, state):
+        self.critic_params["running_obs_stats"]["RSObservationNorm_0"] = update_mean_var_stats(
+            state.squeeze(), self.critic_params["running_obs_stats"]["RSObservationNorm_0"]
         )
-        self.critic_params["running_stats"]["RSObservationNorm_0"]["count"] = count + 1
+        self.critic_target_params["running_obs_stats"] = self.critic_params["running_obs_stats"]
+        self.actor_params["running_obs_stats"] = self.critic_params["running_obs_stats"]
 
-        self.critic_target_params["running_stats"] = self.critic_params["running_stats"]
-        self.actor_params["running_stats"] = self.critic_params["running_stats"]
+    def update_reward_statistics(self, reward, episode_end):
+        # Update variance statistics
+        self.critic_params["running_reward_stats"]["RSRewardNorm_0"].update(
+            update_mean_var_stats(reward, self.critic_params["running_reward_stats"]["RSRewardNorm_0"])
+        )
+        # Update distounted return statistics
+        self.critic_params["running_reward_stats"]["RSRewardNorm_0"].update(
+            update_g_g_max_stats(
+                reward, episode_end, self.gamma, self.critic_params["running_reward_stats"]["RSRewardNorm_0"]
+            )
+        )
+        self.critic_target_params["running_reward_stats"] = self.critic_params["running_reward_stats"]
 
     def get_logs(self):
         logs = {

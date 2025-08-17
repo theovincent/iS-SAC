@@ -166,6 +166,11 @@ def add_simbav1_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
+def add_simbav2_arguments(parser: argparse.ArgumentParser):
+    pass
+
+
+@output_added_arguments
 def add_tfsac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
 
