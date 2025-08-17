@@ -207,7 +207,6 @@ class iSSimbaV1:
         self.critic_params["running_obs_stats"]["RSObservationNorm_0"] = update_mean_var_stats(
             state.squeeze(), self.critic_params["running_obs_stats"]["RSObservationNorm_0"]
         )
-        self.critic_target_params["running_obs_stats"] = self.critic_params["running_obs_stats"]
         self.actor_params["running_obs_stats"] = self.critic_params["running_obs_stats"]
 
     def update_reward_statistics(self, reward, episode_end):
