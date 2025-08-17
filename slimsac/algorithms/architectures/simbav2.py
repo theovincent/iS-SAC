@@ -22,25 +22,24 @@ class SimbaV2CriticNet(nn.Module):
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jax.Array:
         x = RSObservationNorm()(jnp.squeeze(state))
         x = jnp.concatenate([x, action], -1)
-        if self.batch_norm:
-            x = nn.BatchNorm(use_running_average)(x)
 
         # -- Embedder -- #
         # Shift: (x.shape[:-1] + (1,)) = (batch_size, 1) OR (1,)
         x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,))) * 3.0, axis=-1)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+        if self.batch_norm:
+            x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
         scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim)), self.hidden_dim)
         x = scaler * x
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
-        if self.batch_norm:
-            x = nn.BatchNorm(use_running_average)(x)
-
         # -- Encoder -- #
         for idx_block in range(2):
             res = x
 
+            if self.batch_norm:
+                x = nn.BatchNorm(use_running_average)(x)
             x = nn.Dense(
                 features=self.hidden_dim * 4, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
             )(x)
@@ -73,6 +72,8 @@ class SimbaV2CriticNet(nn.Module):
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
         scaler = self.param("scaler_predictor", nn.initializers.constant(1.0), self.hidden_dim)
         x = scaler * x
+        if self.batch_norm:
+            x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(
             name="last_layer",
             features=self.n_heads * self.n_bins,
