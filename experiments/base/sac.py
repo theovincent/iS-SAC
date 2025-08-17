@@ -32,7 +32,7 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
             episode_return = 0
             episode_length = 0
 
-        if n_training_steps >= p["learning_starts"]:
+        if n_training_steps >= p["n_initial_samples"]:
             for _ in range(env.action_repeat):
                 key, update_key = jax.random.split(update_key)
                 agent.update_online_params(rb, key)
