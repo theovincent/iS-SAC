@@ -83,13 +83,6 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=0.99,
     )
     parser.add_argument(
-        "-lr",
-        "--learning_rate",
-        help="Learning rate.",
-        type=float,
-        default=1e-4,
-    )
-    parser.add_argument(
         "-horizon",
         "--horizon",
         help="Horizon for truncation.",
@@ -145,6 +138,40 @@ def add_mlp_layer_norm_argument(parser: argparse.ArgumentParser):
     )
 
 
+def add_learning_rate(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-lr",
+        "--learning_rate",
+        help="Learning rate.",
+        type=float,
+        default=1e-4,
+    )
+
+
+def add_learning_rate_schedule(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-lri",
+        "--learning_rate_init",
+        help="Initial learning rate.",
+        type=float,
+        default=1e-4,
+    )
+    parser.add_argument(
+        "-lre",
+        "--learning_rate_end",
+        help="Ending learning rate.",
+        type=float,
+        default=1e-5,
+    )
+    parser.add_argument(
+        "-lrds",
+        "--learning_rate_decay_steps",
+        help="Length of the learning rate decay.",
+        type=int,
+        default=500_000,
+    )
+
+
 def add_n_bellman_iterations(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-nbi",
@@ -158,34 +185,38 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
+    add_learning_rate(parser)
 
 
 @output_added_arguments
 def add_simbav1_arguments(parser: argparse.ArgumentParser):
-    pass
+    add_learning_rate(parser)
 
 
 @output_added_arguments
 def add_simbav2_arguments(parser: argparse.ArgumentParser):
-    pass
+    add_learning_rate_schedule(parser)
 
 
 @output_added_arguments
 def add_tfsac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
+    add_learning_rate(parser)
 
 
 @output_added_arguments
 def add_tfsimbav1_arguments(parser: argparse.ArgumentParser):
-    pass
+    add_learning_rate(parser)
 
 
 @output_added_arguments
 def add_issac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
+    add_learning_rate(parser)
     add_n_bellman_iterations(parser)
 
 
 @output_added_arguments
 def add_issimbav1_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate(parser)
     add_n_bellman_iterations(parser)
