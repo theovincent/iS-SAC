@@ -191,7 +191,10 @@ class TFSAC:
         # only return the action
         return self.actor.apply(actor_params, state, key)[0]
 
-    def update_running_statistics(self, state):
+    def update_observation_statistics(self, state):
+        pass
+
+    def update_reward_statistics(self, reward, episode_end):
         pass
 
     def get_logs(self):

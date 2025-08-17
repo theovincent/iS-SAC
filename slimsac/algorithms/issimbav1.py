@@ -4,7 +4,7 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from slimsac.algorithms.architectures.simbav1 import SimbaV1CriticNet, SimbaV1ActorNet
+from slimsac.algorithms.architectures.simbav1 import SimbaV1CriticNet, SimbaV1ActorNet, update_mean_var_stats
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -203,21 +203,15 @@ class iSSimbaV1:
         # only return the action
         return self.actor.apply(actor_params, state, key)[0]
 
-    def update_running_statistics(self, state):
-        mean = self.critic_params["running_stats"]["RSObservationNorm_0"]["mean"]
-        var = self.critic_params["running_stats"]["RSObservationNorm_0"]["var"]
-        count = self.critic_params["running_stats"]["RSObservationNorm_0"]["count"]
-        delta_mean = state.squeeze() - mean
-
-        # \mu_t = \mu_{t-1} + 1 / t * (o_t - \mu_{t-1}) -> \mu_t = 1 / t \sum_{i=0}^t o_i
-        self.critic_params["running_stats"]["RSObservationNorm_0"]["mean"] = mean + 1 / count * delta_mean
-        # \sigma_t = (t - 1) / t * [\sigma_{t-1} + 1 / t * (o_t - \mu_{t-1})^2]
-        self.critic_params["running_stats"]["RSObservationNorm_0"]["var"] = (
-            (count - 1) / count * (var + jnp.square(delta_mean) / count)
+    def update_observation_statistics(self, state):
+        self.critic_params["running_obs_stats"]["RSObservationNorm_0"] = update_mean_var_stats(
+            state.squeeze(), self.critic_params["running_obs_stats"]["RSObservationNorm_0"]
         )
-        self.critic_params["running_stats"]["RSObservationNorm_0"]["count"] = count + 1
+        self.critic_target_params["running_obs_stats"] = self.critic_params["running_obs_stats"]
+        self.actor_params["running_obs_stats"] = self.critic_params["running_obs_stats"]
 
-        self.actor_params["running_stats"] = self.critic_params["running_stats"]
+    def update_reward_statistics(self, reward, episode_end):
+        pass
 
     def get_logs(self):
         logs = {

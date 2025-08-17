@@ -2,7 +2,7 @@ from slimsac.sample_collection.replay_buffer import ReplayBuffer, TransitionElem
 
 
 def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps: int):
-    agent.update_running_statistics(env.state)
+    agent.update_observation_statistics(env.state)
     if n_training_steps <= p["learning_starts"]:
         action = env.random_action()
     else:
@@ -11,16 +11,14 @@ def collect_single_sample(key, env, agent, rb: ReplayBuffer, p, n_training_steps
     obs = env.observation
     reward, absorbing = env.step(action)
 
+    clipped_reward = reward if rb._clipping is None else rb._clipping(reward)
     episode_end = absorbing or env.n_steps >= p["horizon"]
     rb.add(
         TransitionElement(
-            observation=obs,
-            action=action,
-            reward=reward if rb._clipping is None else rb._clipping(reward),
-            is_terminal=absorbing,
-            episode_end=episode_end,
+            observation=obs, action=action, reward=clipped_reward, is_terminal=absorbing, episode_end=episode_end
         )
     )
+    agent.update_reward_statistics(clipped_reward, episode_end)
 
     if episode_end:
         env.reset()

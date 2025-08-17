@@ -15,19 +15,22 @@ class SimbaV1CriticNet(nn.Module):
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
-        if self.batch_norm:
-            x = nn.BatchNorm(use_running_average)(x)
 
         for _ in range(2):
             res = x
             x = nn.LayerNorm()(x)
+            if self.batch_norm:
+                x = nn.BatchNorm(use_running_average)(x)
             x = nn.Dense(self.hidden_dim * 4, kernel_init=nn.initializers.he_normal())(x)
             x = nn.relu(x)
             if self.batch_norm:
                 x = nn.BatchNorm(use_running_average)(x)
             x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
             x = res + x
+
         x = nn.LayerNorm()(x)
+        if self.batch_norm:
+            x = nn.BatchNorm(use_running_average)(x)
         return nn.Dense(name="last_layer", features=self.n_heads, kernel_init=nn.initializers.orthogonal(1.0))(x)
 
 
@@ -76,10 +79,21 @@ class SimbaV1ActorNet(nn.Module):
 class RSObservationNorm(nn.Module):
     @nn.compact
     def __call__(self, x) -> jax.Array:
-        mean = self.variable("running_stats", "mean", lambda: jnp.zeros((x.shape[-1],), dtype=jnp.float32))
-        var = self.variable("running_stats", "var", lambda: jnp.ones((x.shape[-1],), dtype=jnp.float32))
-        count = self.variable("running_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
+        mean = self.variable("running_obs_stats", "mean", lambda: jnp.zeros((x.shape[-1],), dtype=jnp.float32))
+        var = self.variable("running_obs_stats", "var", lambda: jnp.ones((x.shape[-1],), dtype=jnp.float32))
+        count = self.variable("running_obs_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
 
         mean = jax.lax.stop_gradient(mean.value)
         var = jax.lax.stop_gradient(var.value)
         return (x - mean) / jnp.sqrt(var + 1e-8)
+
+
+@jax.jit
+def update_mean_var_stats(x, stats):
+    return {
+        # \mu_t = \mu_{t-1} + 1 / t * (o_t - \mu_{t-1})
+        "mean": stats["mean"] + 1 / stats["count"] * (x - stats["mean"]),
+        # \sigma_t = (t - 1) / t * [\sigma_{t-1} + 1 / t * (o_t - \mu_{t-1})^2]
+        "var": (stats["count"] - 1) / stats["count"] * (stats["var"] + jnp.square(x - stats["mean"]) / stats["count"]),
+        "count": stats["count"] + 1,
+    }
