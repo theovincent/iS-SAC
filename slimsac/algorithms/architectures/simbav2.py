@@ -12,9 +12,11 @@ class SimbaV2CriticNet(nn.Module):
     bins = jnp.linspace(start=-5, stop=5, num=101)
 
     def setup(self):
-        self.reward_normalizer = RSRewardNorm(self.bins[-1])
-        # Initialize the reward_normalizer
-        self.reward_normalizer(1.0)
+        self.mean = self.variable("running_reward_stats", "mean", lambda: jnp.array(0.0, dtype=jnp.float32))
+        self.var = self.variable("running_reward_stats", "var", lambda: jnp.array(1.0, dtype=jnp.float32))
+        self.count = self.variable("running_reward_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
+        self.g = self.variable("running_reward_stats", "G", lambda: jnp.array(0.0, dtype=jnp.float32))
+        self.g_max = self.variable("running_reward_stats", "G_max", lambda: jnp.array(0.0, dtype=jnp.float32))
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jax.Array:
@@ -81,7 +83,7 @@ class SimbaV2CriticNet(nn.Module):
         return nn.softmax(x, axis=-1)
 
     def normalize_reward(self, reward):
-        return self.reward_normalizer(reward)
+        return reward / jnp.maximum(jnp.sqrt(self.var.value + 1e-8), self.g_max.value / self.bins[-1])
 
 
 class SimbaV2ActorNet(nn.Module):
@@ -143,7 +145,7 @@ class SimbaV2ActorNet(nn.Module):
             stds = nn.Dense(
                 features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
             )(x)
-            scaler = self.param("scaler_mean", nn.initializers.constant(1.0), self.hidden_dim)
+            scaler = self.param("scaler_std", nn.initializers.constant(1.0), self.hidden_dim)
             stds = scaler * stds
             log_stds_unclipped = nn.Dense(
                 features=self.action_dim, kernel_init=nn.initializers.orthogonal(column_axis=0)
@@ -167,22 +169,8 @@ class SimbaV2ActorNet(nn.Module):
             return action, jnp.sum(log_prob, axis=-1)
 
 
-class RSRewardNorm(nn.Module):
-    max_bin_value: int
-
-    @nn.compact
-    def __call__(self, reward) -> jax.Array:
-        mean = self.variable("running_reward_stats", "mean", lambda: jnp.array(0.0, dtype=jnp.float32))
-        var = self.variable("running_reward_stats", "var", lambda: jnp.array(1.0, dtype=jnp.float32))
-        count = self.variable("running_reward_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
-        g = self.variable("running_reward_stats", "G", lambda: jnp.array(0.0, dtype=jnp.float32))
-        g_max = self.variable("running_reward_stats", "G_max", lambda: jnp.array(0.0, dtype=jnp.float32))
-
-        return reward / jnp.maximum(jnp.sqrt(var.value + 1e-8), g_max.value / self.max_bin_value)
-
-
 @jax.jit
 def update_g_g_max_stats(reward, episode_end, gamma, stats):
     # episode_end and not terminate to reinitialize G at the start of each episode
     new_g = gamma * (1 - episode_end) * stats["G"] + reward
-    return {"G": new_g, "g_max": jnp.maximum(stats["G_max"], jnp.abs(new_g))}
+    return {"G": new_g, "G_max": jnp.maximum(stats["G_max"], jnp.abs(new_g))}

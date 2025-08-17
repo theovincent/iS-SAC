@@ -114,9 +114,7 @@ class SimbaV2:
         (critic_loss, batch_stats), critic_grads = jax.value_and_grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, critic_target_params, actor_params, log_ent_coef, batch_samples, critic_key
         )
-        critic_updates, critic_optimizer_state = self.critic_optimizer.update(
-            critic_grads, critic_optimizer_state, critic_params
-        )
+        critic_updates, critic_optimizer_state = self.critic_optimizer.update(critic_grads, critic_optimizer_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
         self.critic_params["params"] = weight_normalization(self.critic_params["params"])
 
@@ -129,9 +127,7 @@ class SimbaV2:
         (actor_loss, entropy), actor_grads = jax.value_and_grad(self.actor_loss_on_batch, has_aux=True)(
             actor_params, critic_params, log_ent_coef, batch_samples, actor_key
         )
-        actor_updates, actor_optimizer_state = self.actor_optimizer.update(
-            actor_grads, actor_optimizer_state, actor_params
-        )
+        actor_updates, actor_optimizer_state = self.actor_optimizer.update(actor_grads, actor_optimizer_state)
         actor_params = optax.apply_updates(actor_params, actor_updates)
         self.actor_params["params"] = weight_normalization(self.actor_params["params"])
 
@@ -190,7 +186,7 @@ class SimbaV2:
 
         def projection(bin_location):
             # Distance to bin location. shape (batch_size, n_bins)
-            distances_to_bin = np.abs(targets_locations - bin_location) / (self.critic.bins[1] - self.critic.bins[0])
+            distances_to_bin = jnp.abs(targets_locations - bin_location) / (self.critic.bins[1] - self.critic.bins[0])
             # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size)
             return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * next_probs_q_values, axis=1)
 
@@ -236,14 +232,12 @@ class SimbaV2:
 
     def update_reward_statistics(self, reward, episode_end):
         # Update variance statistics
-        self.critic_params["running_reward_stats"]["RSRewardNorm_0"].update(
-            update_mean_var_stats(reward, self.critic_params["running_reward_stats"]["RSRewardNorm_0"])
+        self.critic_params["running_reward_stats"].update(
+            update_mean_var_stats(reward, self.critic_params["running_reward_stats"])
         )
         # Update distounted return statistics
-        self.critic_params["running_reward_stats"]["RSRewardNorm_0"].update(
-            update_g_g_max_stats(
-                reward, episode_end, self.gamma, self.critic_params["running_reward_stats"]["RSRewardNorm_0"]
-            )
+        self.critic_params["running_reward_stats"].update(
+            update_g_g_max_stats(reward, episode_end, self.gamma, self.critic_params["running_reward_stats"])
         )
         self.critic_target_params["running_reward_stats"] = self.critic_params["running_reward_stats"]
 
