@@ -256,9 +256,12 @@ class SimbaV2:
 
 def weight_normalization(params):
     for layer_name in params.keys():
-        if layer_name.startswith(("Dense", "last_year")):
-            params[layer_name] = jax.tree.map(
-                lambda w: w / jnp.maximum(jnp.linalg.norm(w, axis=0, keepdims=True), 1e-8), params[layer_name]
-            )
-
+        if layer_name.startswith(("Dense", "last_layer")):
+            # Do not normalize bias
+            params[layer_name] = jax.tree.map(normalize_matrix, params[layer_name])
     return params
+
+
+def normalize_matrix(w):
+    # Do not normalize bias
+    return w / jnp.maximum(jnp.linalg.norm(w, axis=0, keepdims=True), 1e-8) if w.ndim == 2 else w

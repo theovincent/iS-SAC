@@ -6,6 +6,7 @@ import optax
 
 from slimsac.algorithms.architectures.simbav1 import update_mean_var_stats
 from slimsac.algorithms.architectures.simbav2 import SimbaV2CriticNet, SimbaV2ActorNet, update_g_g_max_stats
+from slimsac.algorithms.simbav2 import weight_normalization
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -234,13 +235,3 @@ class TFSimbaV2:
 
     def get_model(self):
         return {"critic": self.critic_params, "actor": self.actor_params, "log_ent_coef": self.log_ent_coef}
-
-
-def weight_normalization(params):
-    for layer_name in params.keys():
-        if layer_name.startswith(("Dense", "last_year")):
-            params[layer_name] = jax.tree.map(
-                lambda w: w / jnp.maximum(jnp.linalg.norm(w, axis=0, keepdims=True), 1e-8), params[layer_name]
-            )
-
-    return params
