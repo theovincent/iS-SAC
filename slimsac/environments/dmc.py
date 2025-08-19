@@ -31,7 +31,7 @@ class DMC:
         self.observation_dim = self.env.observation_space.shape[0]
         self.action_dim = self.env.action_space.shape[0]
         self.env.action_space.seed(seed)
-        self.action_repeat = 2
+        self.action_scaler = float(self.env.env.action_space.high_repr)
 
     # Called when stored in the replay buffer
     @property
@@ -44,7 +44,7 @@ class DMC:
 
     def step(self, action):
         # action repeat = 2
-        self.state, reward, absorbing, _, _ = self.env.step(action)
+        self.state, reward, absorbing, _, _ = self.env.step(self.action_scaler * action)
         self.n_steps += 1
 
         if absorbing:
