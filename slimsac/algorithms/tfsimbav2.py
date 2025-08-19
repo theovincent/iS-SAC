@@ -219,13 +219,15 @@ class TFSimbaV2:
         self.actor_params["running_obs_stats"] = self.critic_params["running_obs_stats"]
 
     def update_reward_statistics(self, reward, episode_end):
-        # Update variance statistics
-        self.critic_params["running_reward_stats"].update(
-            update_mean_var_stats(reward, self.critic_params["running_reward_stats"])
-        )
         # Update distounted return statistics
         self.critic_params["running_reward_stats"].update(
             update_g_g_max_stats(reward, episode_end, self.gamma, self.critic_params["running_reward_stats"])
+        )
+        # Update variance statistics
+        self.critic_params["running_reward_stats"].update(
+            update_mean_var_stats(
+                self.critic_params["running_reward_stats"]["G"], self.critic_params["running_reward_stats"]
+            ),
         )
 
     def get_logs(self):
