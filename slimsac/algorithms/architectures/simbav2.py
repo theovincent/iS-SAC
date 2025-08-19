@@ -123,15 +123,6 @@ class SimbaV2ActorNet(nn.Module):
         x = res + scale * scaler * (x - res)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
-        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
-        res = x
-        x = nn.LayerNorm()(x)
-        x = nn.Dense(self.hidden_dim * 4, kernel_init=nn.initializers.he_normal())(x)
-        x = nn.relu(x)
-        x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.he_normal())(x)
-        x = res + x
-        x = nn.LayerNorm()(x)
-
         # -- Predictor -- #
         means = nn.Dense(
             features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
