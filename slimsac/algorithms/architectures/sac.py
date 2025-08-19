@@ -32,6 +32,8 @@ class ActorNet(nn.Module):
     features: Sequence[int]
     action_dim: int
     layer_norm: bool
+    min_log_stds = -20
+    max_log_stds = 2
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, noise_key) -> tuple[jnp.ndarray, jnp.ndarray]:
@@ -43,21 +45,25 @@ class ActorNet(nn.Module):
                 x = nn.LayerNorm()(x)
             x = nn.relu(x)
 
-        mean = nn.Dense(self.action_dim)(x)
+        means = nn.Dense(self.action_dim)(x)
 
         if noise_key is None:  # deterministic
-            return mean, 1
+            return means, 1
         else:
-            log_std_unclipped = nn.Dense(self.action_dim)(x)
-            log_std = jnp.clip(log_std_unclipped, -20, 2)
-            std = jnp.exp(log_std)
+            log_stds_unclipped = nn.Dense(self.action_dim)(x)
+            # Apply tanh to prediction (output in [-1, 1]) and then scale (output in [min_log_stds, max_log_stds])
+            log_stds = self.min_log_stds + (self.max_log_stds - self.min_log_stds) / 2 * (
+                1 + nn.tanh(log_stds_unclipped)
+            )
+            stds = jnp.exp(log_stds)
 
-            noise = jax.random.normal(noise_key, shape=(self.action_dim,))
-            action_pre_tanh = mean + std * noise
+            action_pre_tanh = means + stds * jax.random.normal(noise_key, shape=stds.shape)
             action = jnp.tanh(action_pre_tanh)
 
-            # Gaussian log-prob
-            log_prob_uncorrected = jax.scipy.stats.norm.logpdf(action_pre_tanh, mean, std * noise)
+            # Gaussian log-prob: -1/2 ((x - mean) / std)^2 -1/2 log(2 pi) -log(sigma)
+            log_prob_uncorrected = (
+                -0.5 * jnp.square(action_pre_tanh / stds - means / stds) - 0.5 * jnp.log(2 * jnp.pi) - jnp.log(stds)
+            )
             # d tanh^{-1}(y) / dy = 1 / (1 - y^2)
             log_prob = log_prob_uncorrected - jnp.log(1 - action**2 + 1e-6)
 

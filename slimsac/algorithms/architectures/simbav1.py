@@ -64,12 +64,13 @@ class SimbaV1ActorNet(nn.Module):
             )
             stds = jnp.exp(log_stds)
 
-            noise = jax.random.normal(noise_key, shape=(self.action_dim,))
-            action_pre_tanh = means + stds * noise
+            action_pre_tanh = means + stds * jax.random.normal(noise_key, shape=stds.shape)
             action = jnp.tanh(action_pre_tanh)
 
-            # Gaussian log-prob
-            log_prob_uncorrected = jax.scipy.stats.norm.logpdf(action_pre_tanh, means, stds * noise)
+            # Gaussian log-prob: -1/2 ((x - mean) / std)^2 -1/2 log(2 pi) -log(sigma)
+            log_prob_uncorrected = (
+                -0.5 * jnp.square(action_pre_tanh / stds - means / stds) - 0.5 * jnp.log(2 * jnp.pi) - jnp.log(stds)
+            )
             # d tanh^{-1}(y) / dy = 1 / (1 - y^2)
             log_prob = log_prob_uncorrected - jnp.log(1 - action**2 + 1e-6)
 
