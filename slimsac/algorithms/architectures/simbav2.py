@@ -166,3 +166,16 @@ def update_g_g_max_stats(reward, episode_end, gamma, stats):
     # episode_end and not terminate to reinitialize G at the start of each episode
     new_g = gamma * (1 - episode_end) * stats["G"] + reward
     return {"G": new_g, "G_max": jnp.maximum(stats["G_max"], jnp.abs(new_g))}
+
+
+def weight_normalization(params):
+    for layer_name in params.keys():
+        if layer_name.startswith(("Dense", "last_layer")):
+            # Do not normalize bias
+            params[layer_name] = jax.tree.map(normalize_matrix, params[layer_name])
+    return params
+
+
+def normalize_matrix(w):
+    # Do not normalize bias
+    return w / jnp.maximum(jnp.linalg.norm(w, axis=0, keepdims=True), 1e-8) if w.ndim == 2 else w

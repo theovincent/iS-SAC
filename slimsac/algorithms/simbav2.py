@@ -5,7 +5,12 @@ import numpy as np
 import optax
 
 from slimsac.algorithms.architectures.simbav1 import update_mean_var_stats
-from slimsac.algorithms.architectures.simbav2 import SimbaV2CriticNet, SimbaV2ActorNet, update_g_g_max_stats
+from slimsac.algorithms.architectures.simbav2 import (
+    SimbaV2CriticNet,
+    SimbaV2ActorNet,
+    update_g_g_max_stats,
+    weight_normalization,
+)
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
@@ -252,16 +257,3 @@ class SimbaV2:
 
     def get_model(self):
         return {"critic": self.critic_params, "actor": self.actor_params, "log_ent_coef": self.log_ent_coef}
-
-
-def weight_normalization(params):
-    for layer_name in params.keys():
-        if layer_name.startswith(("Dense", "last_layer")):
-            # Do not normalize bias
-            params[layer_name] = jax.tree.map(normalize_matrix, params[layer_name])
-    return params
-
-
-def normalize_matrix(w):
-    # Do not normalize bias
-    return w / jnp.maximum(jnp.linalg.norm(w, axis=0, keepdims=True), 1e-8) if w.ndim == 2 else w

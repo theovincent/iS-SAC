@@ -5,8 +5,12 @@ import numpy as np
 import optax
 
 from slimsac.algorithms.architectures.simbav1 import update_mean_var_stats
-from slimsac.algorithms.architectures.simbav2 import SimbaV2CriticNet, SimbaV2ActorNet, update_g_g_max_stats
-from slimsac.algorithms.simbav2 import normalize_matrix
+from slimsac.algorithms.architectures.simbav2 import (
+    SimbaV2CriticNet,
+    SimbaV2ActorNet,
+    update_g_g_max_stats,
+    normalize_matrix,
+)
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
