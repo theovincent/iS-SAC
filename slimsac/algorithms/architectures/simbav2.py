@@ -9,7 +9,6 @@ class SimbaV2CriticNet(nn.Module):
     batch_norm: bool
     n_heads: int = 1
     n_bins = 101
-    bins = jnp.linspace(start=-5, stop=5, num=101)
 
     def setup(self):
         self.mean = self.variable("running_reward_stats", "mean", lambda: jnp.array(0.0, dtype=jnp.float32))
@@ -17,6 +16,7 @@ class SimbaV2CriticNet(nn.Module):
         self.count = self.variable("running_reward_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
         self.g = self.variable("running_reward_stats", "G", lambda: jnp.array(0.0, dtype=jnp.float32))
         self.g_max = self.variable("running_reward_stats", "G_max", lambda: jnp.array(0.0, dtype=jnp.float32))
+        self.bins = jnp.linspace(-5, 5, self.n_bins)
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jax.Array:
@@ -119,7 +119,7 @@ class SimbaV2ActorNet(nn.Module):
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
         scaler = self.param("scaler_interp", nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim)), self.hidden_dim)
-        scale = (1 / 3) / (1 / jnp.sqrt(self.hidden_dim))
+        scale = (1 / 2) / (1 / jnp.sqrt(self.hidden_dim))
         x = res + scale * scaler * (x - res)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
