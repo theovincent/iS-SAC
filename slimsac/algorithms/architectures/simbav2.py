@@ -9,6 +9,7 @@ class SimbaV2CriticNet(nn.Module):
     batch_norm: bool
     n_heads: int = 1
     n_bins = 101
+    bins = jnp.linspace(-5, 5, 101)
 
     def setup(self):
         self.mean = self.variable("running_reward_stats", "mean", lambda: jnp.array(0.0, dtype=jnp.float32))
@@ -16,7 +17,6 @@ class SimbaV2CriticNet(nn.Module):
         self.count = self.variable("running_reward_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
         self.g = self.variable("running_reward_stats", "G", lambda: jnp.array(0.0, dtype=jnp.float32))
         self.g_max = self.variable("running_reward_stats", "G_max", lambda: jnp.array(0.0, dtype=jnp.float32))
-        self.bins = jnp.linspace(-5, 5, self.n_bins)
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jax.Array:
