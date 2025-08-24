@@ -71,8 +71,8 @@ class AnalysisSimbaV2:
         self.cumulated_actor_loss = 0
         self.cumulated_entropy_loss = 0
 
-        self.cumulated_td_diff_is = 0
-        self.cumulated_td_diff_tf = 0
+        self.cumulated_ce_diff_is = 0
+        self.cumulated_ce_diff_tf = 0
         self.cumulated_param_distance_is_to_tb = 0
         self.cumulated_param_distance_tf_to_tb = 0
         self.cumulated_cosine_sim_is_to_tb = 0
@@ -93,8 +93,8 @@ class AnalysisSimbaV2:
             self.cumulated_critic_losses,
             self.cumulated_actor_loss,
             self.cumulated_entropy_loss,
-            self.cumulated_td_diff_is,
-            self.cumulated_td_diff_tf,
+            self.cumulated_ce_diff_is,
+            self.cumulated_ce_diff_tf,
             self.cumulated_param_distance_is_to_tb,
             self.cumulated_param_distance_tf_to_tb,
             self.cumulated_cosine_sim_is_to_tb,
@@ -110,8 +110,8 @@ class AnalysisSimbaV2:
             self.cumulated_critic_losses,
             self.cumulated_actor_loss,
             self.cumulated_entropy_loss,
-            self.cumulated_td_diff_is,
-            self.cumulated_td_diff_tf,
+            self.cumulated_ce_diff_is,
+            self.cumulated_ce_diff_tf,
             self.cumulated_param_distance_is_to_tb,
             self.cumulated_param_distance_tf_to_tb,
             self.cumulated_cosine_sim_is_to_tb,
@@ -135,8 +135,8 @@ class AnalysisSimbaV2:
         cumulated_critic_losses,
         cumulated_actor_loss,
         cumulated_entropy_loss,
-        cumulated_td_diff_is,
-        cumulated_td_diff_tf,
+        cumulated_ce_diff_is,
+        cumulated_ce_diff_tf,
         cumulated_param_distance_is_to_tb,
         cumulated_param_distance_tf_to_tb,
         cumulated_cosine_sim_is_to_tb,
@@ -150,8 +150,8 @@ class AnalysisSimbaV2:
         critic_grads, (
             critic_losses,
             batch_stats,
-            td_diff_is,
-            td_diff_tf,
+            ce_diff_is,
+            ce_diff_tf,
             param_distance_is_to_tb,
             param_distance_tf_to_tb,
             cosine_sim_is_to_tb,
@@ -194,8 +194,8 @@ class AnalysisSimbaV2:
         cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
         cumulated_entropy_loss = (1 - self.tau) * cumulated_entropy_loss + self.tau * entropy_loss
 
-        cumulated_td_diff_is = (1 - self.tau) * cumulated_td_diff_is + self.tau * td_diff_is
-        cumulated_td_diff_tf = (1 - self.tau) * cumulated_td_diff_tf + self.tau * td_diff_tf
+        cumulated_ce_diff_is = (1 - self.tau) * cumulated_ce_diff_is + self.tau * ce_diff_is
+        cumulated_ce_diff_tf = (1 - self.tau) * cumulated_ce_diff_tf + self.tau * ce_diff_tf
         cumulated_param_distance_is_to_tb = (
             1 - self.tau
         ) * cumulated_param_distance_is_to_tb + self.tau * param_distance_is_to_tb
@@ -217,8 +217,8 @@ class AnalysisSimbaV2:
             cumulated_critic_losses,
             cumulated_actor_loss,
             cumulated_entropy_loss,
-            cumulated_td_diff_is,
-            cumulated_td_diff_tf,
+            cumulated_ce_diff_is,
+            cumulated_ce_diff_tf,
             cumulated_param_distance_is_to_tb,
             cumulated_param_distance_tf_to_tb,
             cumulated_cosine_sim_is_to_tb,
@@ -330,9 +330,9 @@ class AnalysisSimbaV2:
                 cross_entropy_is[:, 0],
             )
 
-        grad_tb, td_tb = jax.grad(compute_loss_tb, has_aux=True)(critic_params)
-        grad_tf, td_tf = jax.grad(compute_loss_tf, has_aux=True)(critic_params)
-        grad_is, (batch_stats, td_losses_is, td_is_k1) = jax.grad(compute_loss_is, has_aux=True)(critic_params)
+        grad_tb, ce_tb = jax.grad(compute_loss_tb, has_aux=True)(critic_params)
+        grad_tf, ce_tf = jax.grad(compute_loss_tf, has_aux=True)(critic_params)
+        grad_is, (batch_stats, ce_losses_is, ce_is_k1) = jax.grad(compute_loss_is, has_aux=True)(critic_params)
 
         def extract_feature_gradients(gradients):
             gradients["params"]["last_layer"]["kernel"] = gradients["params"]["last_layer"]["kernel"][
@@ -355,11 +355,11 @@ class AnalysisSimbaV2:
         grad_tf = extract_feature_gradients(grad_tf)
         grad_is = extract_feature_gradients(grad_is)
 
-        return td_losses_is.sum(), (
-            td_losses_is,
+        return ce_losses_is.sum(), (
+            ce_losses_is,
             batch_stats,
-            jnp.mean(jnp.abs(td_is_k1 - td_tb)),
-            jnp.mean(jnp.abs(td_tf - td_tb)),
+            jnp.mean(jnp.abs(ce_is_k1 - ce_tb)),
+            jnp.mean(jnp.abs(ce_tf - ce_tb)),
             jnp.linalg.norm(grad_is - grad_tb),
             jnp.linalg.norm(grad_tf - grad_tb),
             jnp.dot(grad_is, grad_tb) / (jnp.linalg.norm(grad_is) * jnp.linalg.norm(grad_tb) + 1e-9),
@@ -437,8 +437,8 @@ class AnalysisSimbaV2:
             "train/actor_loss": self.cumulated_actor_loss,
             "train/entropy_loss": self.cumulated_entropy_loss,
             "train/entropy_coef": np.exp(self.log_ent_coef),
-            "analysis/td_diff_iS": self.cumulated_td_diff_is,
-            "analysis/td_diff_TF": self.cumulated_td_diff_tf,
+            "analysis/ce_diff_is": self.cumulated_ce_diff_is,
+            "analysis/ce_diff_tf": self.cumulated_ce_diff_tf,
             "analysis/param_distance_iS_to_TB": self.cumulated_param_distance_is_to_tb,
             "analysis/param_distance_TF_to_TB": self.cumulated_param_distance_tf_to_tb,
             "analysis/cosine_sim_iS_to_TB": self.cumulated_cosine_sim_is_to_tb,
