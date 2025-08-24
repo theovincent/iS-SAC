@@ -22,17 +22,17 @@ def compute_dead_neurons(score_neurons, tau=0):
     return dead_neurons / total_neurons
 
 
-def compute_gradient_norm(grads, prefix="analysis/"):
+def compute_gradient_norm(grads, prefix=""):
     flat = flatten_dict(grads, sep="/")
     return {f"{prefix}gradient_norm/{k}": jnp.linalg.norm(v).item() for k, v in flat.items()}
 
 
-def compute_parameter_norm(params, prefix="analysis/"):
+def compute_parameter_norm(params, prefix=""):
     flat = flatten_dict(params, sep="/")
     return {f"{prefix}parameter_norm/{k}": jnp.linalg.norm(v).item() for k, v in flat.items()}
 
 
-def compute_effective_lr(params, grads, prefix="analysis/"):
+def compute_effective_lr(params, grads, prefix=""):
     flat_params = flatten_dict(params, sep="/")
     flat_grads = flatten_dict(grads, sep="/")
     keys = flat_params.keys() & flat_grads.keys()
