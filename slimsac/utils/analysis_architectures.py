@@ -5,6 +5,7 @@ import jax.numpy as jnp
 
 from slimsac.algorithms.architectures.simbav1 import RSObservationNorm
 
+
 class CriticAnalysisNet(nn.Module):
     features: Sequence[int]
     layer_norm: bool
@@ -28,6 +29,7 @@ class CriticAnalysisNet(nn.Module):
             if self.batch_norm:
                 x = nn.BatchNorm(use_running_average)(x)
         return x, score_neurons
+
 
 class SimbaV1CriticAnalysisNet(nn.Module):
     hidden_dim = 512

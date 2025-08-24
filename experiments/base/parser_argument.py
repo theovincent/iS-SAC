@@ -235,6 +235,18 @@ def add_issimbav1_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
+def add_analysissimbav1_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate(parser)
+    add_n_bellman_iterations(parser)
+
+
+@output_added_arguments
 def add_issimbav2_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate_schedule(parser)
+    add_n_bellman_iterations(parser)
+
+
+@output_added_arguments
+def add_analysissimbav2_arguments(parser: argparse.ArgumentParser):
     add_learning_rate_schedule(parser)
     add_n_bellman_iterations(parser)

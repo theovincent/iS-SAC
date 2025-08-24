@@ -24,7 +24,7 @@ def compute_dead_neurons(score_neurons, tau=0):
 
 def compute_gradient_norm(grads, prefix="analysis/"):
     flat = flatten_dict(grads, sep="/")
-    return {f"{prefix}gradient_norm/{k}": jnp.linalg.norm(v).item()  for k, v in flat.items()}
+    return {f"{prefix}gradient_norm/{k}": jnp.linalg.norm(v).item() for k, v in flat.items()}
 
 
 def compute_parameter_norm(params, prefix="analysis/"):
@@ -41,6 +41,7 @@ def compute_effective_lr(params, grads, prefix="analysis/"):
         for k in keys
     }
 
+
 def add_analysis(critic_params, critic_grads, rb: ReplayBuffer, p):
     if "simbav1" in p["algo_name"]:
         critic = SimbaV1CriticAnalysisNet(p["batch_norm"], p.get("n_bellman_iterations", 0) + 1)
@@ -50,7 +51,9 @@ def add_analysis(critic_params, critic_grads, rb: ReplayBuffer, p):
         critic = CriticAnalysisNet(p["features_qf"], p["layer_norm"], p["batch_norm"])
 
     samples = rb.sample(size=2048)  # Typically 2048 used for srank
-    (feature_matrix, score_neurons), _ = critic.apply(critic_params, samples.state, samples.action, mutable=["batch_stats"])
+    (feature_matrix, score_neurons), _ = critic.apply(
+        critic_params, samples.state, samples.action, mutable=["batch_stats"]
+    )
 
     logs = {
         "analysis/srank": float(compute_srank(feature_matrix)),
