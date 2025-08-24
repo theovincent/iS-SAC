@@ -8,6 +8,7 @@ from experiments.base.utils import save_data
 from slimsac.algorithms.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.utils import collect_single_sample, evaluate_policy
+from slimsac.utils.analysis import add_analysis
 
 
 def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: ReplayBuffer):
@@ -35,7 +36,7 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
         if n_training_steps >= p["n_initial_samples"]:
             for _ in range(env.action_repeat):
                 key, update_key = jax.random.split(update_key)
-                agent.update_online_params(rb, key)
+                critic_grads = agent.update_online_params(rb, key)
 
             if n_training_steps % 10_000 == 0:
                 eval_mean_reward, eval_mean_ep_length = evaluate_policy(eval_env, agent, p)
@@ -54,6 +55,8 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
                     "performances/train_ep_length": np.mean(rolling_lengths),
                     "fps": n_training_steps / (time.time() - start_time),
                 }
+                if p["analysis"]:
+                    log_dict.update(add_analysis(agent.critic_params, critic_grads, rb, p))
                 log_dict.update(agent.get_logs())
 
                 p["wandb"].log(log_dict)

@@ -62,6 +62,7 @@ class SAC:
 
         (
             self.critic_params,
+            critic_grads,
             self.critic_target_params,
             self.actor_params,
             self.log_ent_coef,
@@ -85,6 +86,8 @@ class SAC:
             batch_samples,
             key,
         )
+
+        return critic_grads
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
@@ -139,6 +142,7 @@ class SAC:
 
         return (
             critic_params,
+            critic_grads,
             critic_target_params,
             actor_params,
             log_ent_coef,

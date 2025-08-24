@@ -110,6 +110,13 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=False,
         action="store_true",
     )
+    parser.add_argument(
+        "-a",
+        "--analysis",
+        help="Flag to run analysis with the algorithm (srank and dormant neurons).",
+        default=False,
+        action="store_true",
+    )
 
 
 def add_mlp_layer_norm_argument(parser: argparse.ArgumentParser):

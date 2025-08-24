@@ -56,6 +56,7 @@ class TFSimbaV1:
 
         (
             self.critic_params,
+            critic_grads,
             self.actor_params,
             self.log_ent_coef,
             self.critic_optimizer_state,
@@ -77,6 +78,8 @@ class TFSimbaV1:
             batch_samples,
             key,
         )
+
+        return critic_grads
 
     @partial(jax.jit, static_argnames="self")
     def learn_on_batch(
@@ -130,6 +133,7 @@ class TFSimbaV1:
 
         return (
             critic_params,
+            critic_grads,
             actor_params,
             log_ent_coef,
             critic_optimizer_state,
