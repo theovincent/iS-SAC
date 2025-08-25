@@ -14,7 +14,7 @@ class Analyzer:
         else:
             self.critic = CriticAnalysisNet(p["features_qf"], p["layer_norm"], p["batch_norm"])
 
-        self.apply_critic = jax.jit(self.critic.apply)
+        self.apply_critic = jax.jit(self.critic.apply, static_argnames="use_running_average")
 
     @partial(jax.jit, static_argnames="self")
     def analyze(self, params, grads, samples):
