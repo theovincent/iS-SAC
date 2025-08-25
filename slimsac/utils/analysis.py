@@ -1,12 +1,11 @@
 from functools import partial
 import jax.numpy as jnp
 import jax
-from flax.traverse_util import flatten_dict
 
 from slimsac.utils.analysis_architectures import SimbaV1CriticAnalysisNet, SimbaV2CriticAnalysisNet, CriticAnalysisNet
 
 
-class Analysis:
+class Analyzer:
     def __init__(self, p):
         if "simbav1" in p["algo_name"]:
             self.critic = SimbaV1CriticAnalysisNet(p["batch_norm"], p.get("n_bellman_iterations", 0) + 1)
@@ -18,7 +17,7 @@ class Analysis:
         self.apply_critic = jax.jit(self.critic.apply)
 
     @partial(jax.jit, static_argnames="self")
-    def compute_metrics(self, params, grads, samples):
+    def analyze(self, params, grads, samples):
         # Ignore running statistics
         params_vector = params_to_vector(params["params"])
         grads_vector = params_to_vector(grads["params"])
@@ -26,30 +25,23 @@ class Analysis:
         # shapre (batch_size, last_hidden_dim) | (n_layers, n_neurons)
         feature_matrix, score_neurons = self.apply_critic(params, samples.state, samples.action)
 
-        logs = {
+        return {
             "analysis/params_norm": jnp.linalg.norm(params_vector),
             "analysis/grads_norm": jnp.linalg.norm(grads_vector),
-            "analysis/effective_lr": compute_effective_lr(critic_params["params"], critic_grads["params"]),
+            "analysis/effective_lr": compute_effective_lr(params["params"]),
             "analysis/srank": compute_srank(feature_matrix),
             "analysis/dead_neurons": compute_dead_neurons(score_neurons),
         }
 
-        return logs
-
 
 def params_to_vector(params):
-    params_flatten = jax.tree.map(lambda w: w.flatten(), flatten_dict(params["params"]))
-    return jnp.concatenate(list(params_flatten.values()))
+    params_flatten = jax.tree.map(lambda w: w.flatten(), params)
+    return jnp.concatenate(jax.tree.flatten(params_flatten)[0])
 
 
-def compute_effective_lr(params, grads, prefix=""):
-    flat_params = flatten_dict(params, sep="/")
-    flat_grads = flatten_dict(grads, sep="/")
-    keys = flat_params.keys() & flat_grads.keys()
-    return {
-        f"{prefix}effective_lr/{k}": (jnp.linalg.norm(flat_grads[k]) / (jnp.linalg.norm(flat_params[k]) + 1e-8)).item()
-        for k in keys
-    }
+def compute_effective_lr(params):
+    effective_lr_dict = jax.tree.map(lambda w: 1 / (jnp.linalg.norm(w) + 1e-8), params)
+    return jnp.array(jax.tree.flatten(effective_lr_dict)[0]).mean()
 
 
 def compute_srank(feature_matrix, delta=0.01):
