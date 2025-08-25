@@ -32,19 +32,7 @@ run_cmds() {
   done
 }
 
-if [ $# -eq 0 ]; then
-  for a in simbav1 simbav2 tfsimbav1 tfsimbav2; do
-    run_cmds "$a" 6 true
-  done
-  for a in issimbav1 issimbav2; do
-    for k in 1 5 10; do
-      run_cmds "$a" 6 true "$k"
-    done
-  done
-  exit 0
-fi
-
-ALGO="" ; K="" ; SEEDS="" ; ANALYSIS="true"
+ALGO="" ; K="" ; SEEDS="6" ; ANALYSIS="true"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -61,7 +49,6 @@ case "$ALGO" in
   *) echo "bad -algo_name: $ALGO"; exit 1;;
 esac
 
-[ -n "$SEEDS" ] || { echo "need -seeds"; exit 1; }
 if [ "$ALGO" = "issimbav1" ] || [ "$ALGO" = "issimbav2" ]; then
   [ -n "$K" ] || { echo "need -k for $ALGO"; exit 1; }
 fi
