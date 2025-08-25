@@ -202,13 +202,12 @@ class TFSAC:
         pass
 
     def get_logs(self):
-        logs = {
+        return {
             "train/critic_loss": self.cumulated_critic_loss,
             "train/actor_loss": self.cumulated_actor_loss,
             "train/entropy_loss": self.cumulated_entropy_loss,
             "train/entropy_coef": np.exp(self.log_ent_coef),
         }
-        return logs
 
     def get_model(self):
         return {"critic": self.critic_params, "actor": self.actor_params, "log_ent_coef": self.log_ent_coef}
