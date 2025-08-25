@@ -23,7 +23,9 @@ class Analyzer:
         grads_vector = params_to_vector(grads["params"])
 
         # shapre (batch_size, last_hidden_dim) | (n_layers, n_neurons)
-        feature_matrix, score_neurons = self.apply_critic(params, samples.state, samples.action)
+        feature_matrix, score_neurons = self.apply_critic(
+            params, samples.state, samples.action, use_running_average=True
+        )
 
         return {
             "analysis/params_norm": jnp.linalg.norm(params_vector),
