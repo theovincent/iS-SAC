@@ -122,7 +122,7 @@ class iSSimbaV2:
         )
         critic_updates, critic_optimizer_state = self.critic_optimizer.update(critic_grads, critic_optimizer_state)
         critic_params = optax.apply_updates(critic_params, critic_updates)
-        critic_params["params"] = self.weight_normalization(self.critic_params["params"])
+        critic_params["params"] = self.weight_normalization(critic_params["params"])
 
         # Update batch_stats
         if "batch_stats" in batch_stats:
@@ -134,7 +134,7 @@ class iSSimbaV2:
         )
         actor_updates, actor_optimizer_state = self.actor_optimizer.update(actor_grads, actor_optimizer_state)
         actor_params = optax.apply_updates(actor_params, actor_updates)
-        actor_params["params"] = self.weight_normalization(self.actor_params["params"])
+        actor_params["params"] = self.weight_normalization(actor_params["params"])
 
         # Update entropy coefficient
         entropy_loss, entropy_grads = jax.value_and_grad(self.entropy_loss)(log_ent_coef, entropy)
