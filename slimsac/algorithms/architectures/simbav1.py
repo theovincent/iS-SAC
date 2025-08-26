@@ -80,13 +80,14 @@ class SimbaV1ActorNet(nn.Module):
 class RSObservationNorm(nn.Module):
     @nn.compact
     def __call__(self, x) -> jax.Array:
-        mean = self.variable("running_obs_stats", "mean", lambda: jnp.zeros((x.shape[-1],), dtype=jnp.float32))
-        var = self.variable("running_obs_stats", "var", lambda: jnp.ones((x.shape[-1],), dtype=jnp.float32))
-        count = self.variable("running_obs_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
+        mean = self.variable("running_obs_stats", "mean", lambda: jnp.zeros((x.shape[-1],), dtype=jnp.float64))
+        var = self.variable("running_obs_stats", "var", lambda: jnp.ones((x.shape[-1],), dtype=jnp.float64))
+        count = self.variable("running_obs_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float64))
 
         mean = jax.lax.stop_gradient(mean.value)
         var = jax.lax.stop_gradient(var.value)
-        return (x - mean) / jnp.sqrt(var + 1e-8)
+        norm64 = (x - mean) / jnp.sqrt(var + 1e-8)
+        return norm64.astype(jnp.float32)
 
 
 @jax.jit

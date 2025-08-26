@@ -54,7 +54,7 @@ class SimbaV2:
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
 
         # Entropy coefficient
-        self.log_ent_coef = jnp.log(0.01)
+        self.log_ent_coef = jnp.log(jnp.asarray(0.01, dtype=jnp.float32))
         self.entropy_optimizer = optax.adam(
             optax.linear_schedule(learning_rate_init, learning_rate_end, learning_rate_decay_steps)
         )

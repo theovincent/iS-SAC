@@ -1,6 +1,7 @@
 import flax.linen as nn
 import jax.numpy as jnp
 import jax
+jax.config.update("jax_enable_x64", True)
 from slimsac.algorithms.architectures.simbav1 import RSObservationNorm
 
 
@@ -9,28 +10,28 @@ class SimbaV2CriticNet(nn.Module):
     batch_norm: bool
     n_heads: int = 1
     n_bins = 101
-    bins = jnp.linspace(-5, 5, 101)
+    bins = jnp.linspace(-5, 5, 101, dtype=jnp.float32)
 
     def setup(self):
-        self.mean = self.variable("running_reward_stats", "mean", lambda: jnp.array(0.0, dtype=jnp.float32))
-        self.var = self.variable("running_reward_stats", "var", lambda: jnp.array(1.0, dtype=jnp.float32))
-        self.count = self.variable("running_reward_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float32))
-        self.g = self.variable("running_reward_stats", "G", lambda: jnp.array(0.0, dtype=jnp.float32))
-        self.g_max = self.variable("running_reward_stats", "G_max", lambda: jnp.array(0.0, dtype=jnp.float32))
+        self.mean = self.variable("running_reward_stats", "mean", lambda: jnp.array(0.0, dtype=jnp.float64))
+        self.var = self.variable("running_reward_stats", "var", lambda: jnp.array(1.0, dtype=jnp.float64))
+        self.count = self.variable("running_reward_stats", "count", lambda: jnp.array(1.0, dtype=jnp.float64))
+        self.g = self.variable("running_reward_stats", "G", lambda: jnp.array(0.0, dtype=jnp.float64))
+        self.g_max = self.variable("running_reward_stats", "G_max", lambda: jnp.array(0.0, dtype=jnp.float64))
 
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jax.Array:
         x = RSObservationNorm()(jnp.squeeze(state))
-        x = jnp.concatenate([x, action], -1)
+        x = jnp.concatenate([x, action.astype(jnp.float32)], -1)
 
         # -- Embedder -- #
         # Shift: (x.shape[:-1] + (1,)) = (batch_size, 1) OR (1,)
-        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,))) * 3.0, axis=-1)
+        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,)), dtype=jnp.float32) * 3.0, axis=-1)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
-        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim)), self.hidden_dim)
+        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32), self.hidden_dim)
         x = scaler * x
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
@@ -45,7 +46,7 @@ class SimbaV2CriticNet(nn.Module):
             )(x)
             scaler = self.param(
                 f"scaler_{idx_block}",
-                nn.initializers.constant(jnp.sqrt(2 / (self.hidden_dim * 4))),
+                nn.initializers.constant(jnp.sqrt(2 / (self.hidden_dim * 4)), dtype=jnp.float32),
                 self.hidden_dim * 4,
             )
             x = scaler * x
@@ -59,7 +60,7 @@ class SimbaV2CriticNet(nn.Module):
 
             scaler = self.param(
                 f"scaler_interp_{idx_block}",
-                nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim)),
+                nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim), dtype=jnp.float32),
                 self.hidden_dim,
             )
             scale = (1 / 3) / (1 / jnp.sqrt(self.hidden_dim))
@@ -70,7 +71,7 @@ class SimbaV2CriticNet(nn.Module):
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
-        scaler = self.param("scaler_predictor", nn.initializers.constant(1.0), self.hidden_dim)
+        scaler = self.param("scaler_predictor", nn.initializers.constant(1.0, dtype=jnp.float32), self.hidden_dim)
         x = scaler * x
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
@@ -84,7 +85,8 @@ class SimbaV2CriticNet(nn.Module):
         return x
 
     def normalize_reward(self, reward):
-        return reward / jnp.maximum(jnp.sqrt(self.var.value + 1e-8), self.g_max.value / self.bins[-1])
+        norm64 = reward / jnp.maximum(jnp.sqrt(self.var.value + 1e-8), self.g_max.value / self.bins[-1])
+        return norm64.astype(jnp.float32)
 
 
 class SimbaV2ActorNet(nn.Module):
@@ -98,10 +100,10 @@ class SimbaV2ActorNet(nn.Module):
         x = RSObservationNorm()(jnp.squeeze(state))
         # -- Embedder -- #
         # Shift: (x.shape[:-1] + (1,)) = (batch_size, 1) OR (1,)
-        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,))) * 3.0, axis=-1)
+        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,)), dtype=jnp.float32)  * 3.0, axis=-1)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
-        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim)), self.hidden_dim)
+        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32), self.hidden_dim)
         x = scaler * x
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
@@ -111,14 +113,14 @@ class SimbaV2ActorNet(nn.Module):
             features=self.hidden_dim * 4, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
         )(x)
         scaler = self.param(
-            "scaler", nn.initializers.constant(jnp.sqrt(2 / (self.hidden_dim * 4))), self.hidden_dim * 4
+            "scaler", nn.initializers.constant(jnp.sqrt(2 / (self.hidden_dim * 4)), dtype=jnp.float32), self.hidden_dim * 4
         )
         x = scaler * x
         x = nn.relu(x) + 1e-8
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
-        scaler = self.param("scaler_interp", nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim)), self.hidden_dim)
+        scaler = self.param("scaler_interp", nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim), dtype=jnp.float32), self.hidden_dim)
         scale = (1 / 2) / (1 / jnp.sqrt(self.hidden_dim))
         x = res + scale * scaler * (x - res)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
@@ -127,7 +129,7 @@ class SimbaV2ActorNet(nn.Module):
         means = nn.Dense(
             features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
         )(x)
-        scaler = self.param("scaler_mean", nn.initializers.constant(1.0), self.hidden_dim)
+        scaler = self.param("scaler_mean", nn.initializers.constant(1.0, dtype=jnp.float32), self.hidden_dim)
         means = scaler * means
         means = nn.Dense(features=self.action_dim, kernel_init=nn.initializers.orthogonal(column_axis=0))(means)
 
@@ -137,7 +139,7 @@ class SimbaV2ActorNet(nn.Module):
             stds = nn.Dense(
                 features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
             )(x)
-            scaler = self.param("scaler_std", nn.initializers.constant(1.0), self.hidden_dim)
+            scaler = self.param("scaler_std", nn.initializers.constant(1.0, dtype=jnp.float32), self.hidden_dim)
             stds = scaler * stds
             log_stds_unclipped = nn.Dense(
                 features=self.action_dim, kernel_init=nn.initializers.orthogonal(column_axis=0)
@@ -149,7 +151,7 @@ class SimbaV2ActorNet(nn.Module):
             )
             stds = jnp.exp(log_stds)
 
-            action_pre_tanh = means + stds * jax.random.normal(noise_key, shape=stds.shape)
+            action_pre_tanh = means + stds * jax.random.normal(noise_key, shape=stds.shape, dtype=jnp.float32)
             action = jnp.tanh(action_pre_tanh)
 
             # Gaussian log-prob: -1/2 ((x - mean) / std)^2 -1/2 log(2 pi) -log(sigma)
