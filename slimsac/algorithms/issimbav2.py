@@ -1,4 +1,5 @@
 from functools import partial
+import flax.linen as nn
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -167,7 +168,7 @@ class iSSimbaV2:
         batch_size = samples.state.shape[0]
 
         # shape (2 x batch_size, n_bellman_iterations + 1, n_bins) | (batch_stats)
-        all_probs_q_values, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
+        all_logits_q_values, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
             critic_params,
             jnp.concatenate((samples.state, samples.next_state)),
             jnp.concatenate((samples.action, next_actions)),
@@ -187,12 +188,12 @@ class iSSimbaV2:
             repeated_distances_to_bin = jnp.repeat(distances_to_bin[:, jnp.newaxis], self.critic.n_heads - 1, axis=1)
             # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size, n_bellman_iterations)
             return jnp.sum(
-                (1 - jnp.minimum(repeated_distances_to_bin, 1)) * all_probs_q_values[batch_size:, :-1], axis=2
+                (1 - jnp.minimum(repeated_distances_to_bin, 1)) * nn.softmax(all_logits_q_values[batch_size:, :-1], axis=-1), axis=2
             )
 
         # shape (batch_size, n_bellman_iterations, n_bins)
         targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=2)(self.critic.bins))
-        losses = -jnp.sum(targets_probs * jnp.log(all_probs_q_values[:batch_size, 1:]), axis=2).mean(axis=0)
+        losses = -jnp.sum(targets_probs * nn.log_softmax(all_logits_q_values[:batch_size, 1:], axis=-1), axis=2).mean(axis=0)
 
         return losses.sum(), (losses, batch_stats)
 
@@ -208,7 +209,8 @@ class iSSimbaV2:
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)
 
         # shape (batch_size, n_bellman_iterations + 1, n_bins)
-        q_bins_probs = self.critic.apply(critic_params, samples.state, actions, use_running_average=True)
+        q_bins_logits = self.critic.apply(critic_params, samples.state, actions, use_running_average=True)
+        q_bins_probs = nn.softmax(q_bins_logits, axis=-1)
         q_values = q_bins_probs[:, 1:] @ self.critic.bins
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values.mean(axis=1)

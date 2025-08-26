@@ -1,4 +1,5 @@
 from functools import partial
+import flax.linen as nn
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -174,15 +175,15 @@ class SimbaV2:
         batch_size = samples.state.shape[0]
 
         # shape (2 x batch_size, 1, n_bins) | (batch_stats)
-        all_probs_q_values_, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
+        all_logits_q_values_, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
             critic_params,
             jnp.concatenate((samples.state, samples.next_state)),
             jnp.concatenate((samples.action, next_actions)),
         )
-        all_probs_q_values = all_probs_q_values_.squeeze(axis=1)
+        all_logits_q_values = all_logits_q_values_.squeeze(axis=1)
 
         # shape (batch_size, n_bins)
-        next_probs_q_values = self.critic.apply(
+        next_logits_q_values = self.critic.apply(
             critic_target_params, samples.next_state, next_actions, use_running_average=True
         ).squeeze(axis=1)
 
@@ -197,12 +198,12 @@ class SimbaV2:
             # Distance to bin location. shape (batch_size, n_bins)
             distances_to_bin = jnp.abs(targets_locations - bin_location) / (self.critic.bins[1] - self.critic.bins[0])
             # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size)
-            return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * next_probs_q_values, axis=1)
+            return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * nn.softmax(next_logits_q_values, axis=-1), axis=1)
 
         # shape (batch_size, n_bins)
         targets_probs = jax.vmap(projection, out_axes=1)(self.critic.bins)
 
-        return -jnp.sum(targets_probs * jnp.log(all_probs_q_values[:batch_size]), axis=1).mean(), batch_stats
+        return -jnp.sum(targets_probs * nn.log_softmax(all_logits_q_values[:batch_size], axis=-1), axis=1).mean(), batch_stats
 
     def compute_target(
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -216,9 +217,10 @@ class SimbaV2:
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)
 
         # shape (batch_size, n_bins)
-        q_bins_probs = self.critic.apply(critic_params, samples.state, actions, use_running_average=True).squeeze(
+        q_bins_logits = self.critic.apply(critic_params, samples.state, actions, use_running_average=True).squeeze(
             axis=1
         )
+        q_bins_probs = nn.softmax(q_bins_logits, axis=-1)
         q_values = q_bins_probs @ self.critic.bins
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values

@@ -1,5 +1,5 @@
 from functools import partial
-
+import flax.linen as nn
 import flax
 import jax
 import jax.numpy as jnp
@@ -231,13 +231,13 @@ class AnalysisSimbaV2:
 
         def compute_loss_tb(_params):
             # shape (batch_size, n_bellman_iterations + 1, n_bins) | (batch_stats)
-            probs_q_values, _ = partial(self.critic.apply, mutable=["batch_stats"])(
+            logits_q_values, _ = partial(self.critic.apply, mutable=["batch_stats"])(
                 _params,
                 samples.state,
                 samples.action,
             )
 
-            next_probs_q_values = self.critic.apply(
+            next_logits_q_values = self.critic.apply(
                 critic_target_params, samples.next_state, next_actions, use_running_average=True
             )
 
@@ -254,17 +254,17 @@ class AnalysisSimbaV2:
                     self.critic.bins[1] - self.critic.bins[0]
                 )
                 # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size, n_bellman_iterations)
-                return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * next_probs_q_values[:, 1], axis=1)
+                return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * nn.softmax(next_logits_q_values[:, 1], axis=-1), axis=1)
 
             # shape (batch_size, n_bellman_iterations, n_bins)
             targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=1)(self.critic.bins))
-            cross_entropy_tb = -jnp.sum(targets_probs * jnp.log(probs_q_values[:, 1]), axis=1)
+            cross_entropy_tb = -jnp.sum(targets_probs * nn.log_softmax(logits_q_values[:, 1], axis=-1), axis=1)
 
             return cross_entropy_tb.mean(axis=0), cross_entropy_tb
 
         def compute_loss_tf(_params):
             # shape (2 x batch_size, n_bellman_iterations + 1, n_bins) | (batch_stats)
-            all_probs_q_values, _ = partial(self.critic.apply, mutable=["batch_stats"])(
+            all_logits_q_values, _ = partial(self.critic.apply, mutable=["batch_stats"])(
                 _params,
                 jnp.concatenate((samples.state, samples.next_state)),
                 jnp.concatenate((samples.action, next_actions)),
@@ -283,17 +283,17 @@ class AnalysisSimbaV2:
                     self.critic.bins[1] - self.critic.bins[0]
                 )
                 # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size, n_bellman_iterations)
-                return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * all_probs_q_values[batch_size:, 1], axis=1)
+                return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * nn.softmax(all_logits_q_values[batch_size:, 1], axis=-1), axis=1)
 
             # shape (batch_size, n_bellman_iterations, n_bins)
             targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=1)(self.critic.bins))
-            cross_entropy_tf = -jnp.sum(targets_probs * jnp.log(all_probs_q_values[:batch_size, 1]), axis=1)
+            cross_entropy_tf = -jnp.sum(targets_probs * nn.log_softmax(all_logits_q_values[:batch_size, 1], axis=-1), axis=1)
 
             return cross_entropy_tf.mean(axis=0), cross_entropy_tf
 
         def compute_loss_is(_params):
             # shape (2 x batch_size, n_bellman_iterations + 1, n_bins) | (batch_stats)
-            all_probs_q_values, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
+            all_logits_q_values, batch_stats = partial(self.critic.apply, mutable=["batch_stats"])(
                 _params,
                 jnp.concatenate((samples.state, samples.next_state)),
                 jnp.concatenate((samples.action, next_actions)),
@@ -317,12 +317,12 @@ class AnalysisSimbaV2:
                 )
                 # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size, n_bellman_iterations)
                 return jnp.sum(
-                    (1 - jnp.minimum(repeated_distances_to_bin, 1)) * all_probs_q_values[batch_size:, :-1], axis=2
+                    (1 - jnp.minimum(repeated_distances_to_bin, 1)) * nn.softmax(all_logits_q_values[batch_size:, :-1], axis=-1), axis=2
                 )
 
             # shape (batch_size, n_bellman_iterations, n_bins)
             targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=2)(self.critic.bins))
-            cross_entropy_is = -jnp.sum(targets_probs * jnp.log(all_probs_q_values[:batch_size, 1:]), axis=2)
+            cross_entropy_is = -jnp.sum(targets_probs * nn.log_softmax(all_logits_q_values[:batch_size, 1:], axis=-1), axis=2)
 
             return cross_entropy_is.mean(axis=0).sum(), (
                 batch_stats,
@@ -378,7 +378,8 @@ class AnalysisSimbaV2:
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)
 
         # shape (batch_size, n_bellman_iterations + 1, n_bins)
-        q_bins_probs = self.critic.apply(critic_params, samples.state, actions, use_running_average=True)
+        q_bins_logits = self.critic.apply(critic_params, samples.state, actions, use_running_average=True)
+        q_bins_probs = nn.softmax(q_bins_logits, axis=-1)
         q_values = q_bins_probs[:, 1:] @ self.critic.bins
 
         losses = jnp.exp(log_ent_coef) * log_probs - q_values.mean(axis=1)

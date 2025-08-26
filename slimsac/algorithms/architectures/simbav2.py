@@ -81,7 +81,7 @@ class SimbaV2CriticNet(nn.Module):
         )(x)
         # Reshape: (x.shape[:-1] + (n_heads, n_bins)) = (batch_size, n_heads, n_bins) OR (n_heads, n_bins)
         x = x.reshape((x.shape[:-1] + (self.n_heads, self.n_bins)))
-        return nn.softmax(x, axis=-1)
+        return x
 
     def normalize_reward(self, reward):
         return reward / jnp.maximum(jnp.sqrt(self.var.value + 1e-8), self.g_max.value / self.bins[-1])
