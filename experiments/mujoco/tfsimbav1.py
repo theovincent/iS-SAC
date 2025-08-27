@@ -5,6 +5,7 @@ import numpy as np
 import random
 
 import jax
+jax.config.update("jax_enable_x64", True)
 
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs

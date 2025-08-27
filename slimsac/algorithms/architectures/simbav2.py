@@ -1,7 +1,6 @@
 import flax.linen as nn
 import jax.numpy as jnp
 import jax
-jax.config.update("jax_enable_x64", True)
 from slimsac.algorithms.architectures.simbav1 import RSObservationNorm
 
 
