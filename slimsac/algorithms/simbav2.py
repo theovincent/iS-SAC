@@ -187,6 +187,9 @@ class SimbaV2:
             critic_target_params, samples.next_state, next_actions, use_running_average=True
         ).squeeze(axis=1)
 
+        next_probs_q_values = nn.softmax(next_logits_q_values, axis=-1)
+        log_probs_q_values = nn.log_softmax(all_logits_q_values[:batch_size], axis=-1)
+
         # Compute target locations and project them back to the bins location
         # shape (batch_size, n_bins)
         targets_locations_ = jax.vmap(self.compute_target, in_axes=(None, 0, None, None, 0))(
@@ -198,12 +201,12 @@ class SimbaV2:
             # Distance to bin location. shape (batch_size, n_bins)
             distances_to_bin = jnp.abs(targets_locations - bin_location) / (self.critic.bins[1] - self.critic.bins[0])
             # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size)
-            return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * nn.softmax(next_logits_q_values, axis=-1), axis=1)
+            return jnp.sum((1 - jnp.minimum(distances_to_bin, 1)) * next_probs_q_values, axis=1)
 
         # shape (batch_size, n_bins)
         targets_probs = jax.vmap(projection, out_axes=1)(self.critic.bins)
 
-        return -jnp.sum(targets_probs * nn.log_softmax(all_logits_q_values[:batch_size], axis=-1), axis=1).mean(), batch_stats
+        return -jnp.sum(targets_probs * probs_q_values, axis=1).mean(), batch_stats
 
     def compute_target(
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
