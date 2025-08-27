@@ -51,7 +51,7 @@ class AnalysisSimbaV1:
         self.update_horizon = update_horizon
         self.tau = tau
 
-        self.cumulated_critic_losses = np.zeros(n_bellman_iterations)
+        self.cumulated_critic_losses = np.zeros(n_bellman_iterations, dtype=np.float32)
         self.cumulated_actor_loss = 0
         self.cumulated_entropy_loss = 0
 
