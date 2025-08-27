@@ -6,16 +6,12 @@ import random
 
 import jax
 
-from experiments.base.sac import train_online
+from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
 from slimsac.environments.dmc import DMC
-from slimsac.networks.sac import SAC
+from slimsac.algorithms.sac import SAC
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
-
-import warnings
-
-warnings.simplefilter("ignore", DeprecationWarning)
 
 
 def run(argvs=sys.argv[1:]):
@@ -45,17 +41,14 @@ def run(argvs=sys.argv[1:]):
         env.action_dim,
         learning_rate=p["learning_rate"],
         gamma=p["gamma"],
-        bc_alpha=0.0,
         update_horizon=p["update_horizon"],
-        data_to_update=p["data_to_update"],
         tau=p["tau"],
         features_pi=p["features_pi"],
         features_qf=p["features_qf"],
         layer_norm=p["layer_norm"],
-        batch_norm_mode=p["batch_norm_mode"],
-        simba_num_blocks=p["simba_num_blocks"],
+        batch_norm=p["batch_norm"],
     )
-    train_online(train_key, p, agent, env, eval_env, rb)
+    train(train_key, p, agent, env, eval_env, rb)
 
 
 if __name__ == "__main__":

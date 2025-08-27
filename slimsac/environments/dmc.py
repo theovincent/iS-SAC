@@ -5,53 +5,6 @@ from gymnasium import spaces
 from gymnasium.wrappers import FlattenObservation
 from shimmy import DmControlCompatibilityV0 as DmControltoGymnasium
 
-# 20 tasks
-DMC_EASY_MEDIUM = [
-    "acrobot-swingup",
-    "cartpole-balance",
-    "cartpole-balance_sparse",
-    "cartpole-swingup",
-    "cartpole-swingup_sparse",
-    "cheetah-run",
-    "finger-spin",
-    "finger-turn_easy",
-    "finger-turn_hard",
-    "fish-swim",
-    "hopper-hop",
-    "hopper-stand",
-    "pendulum-swingup",
-    "quadruped-walk",
-    "quadruped-run",
-    "reacher-easy",
-    "reacher-hard",
-    "walker-stand",
-    "walker-walk",
-    "walker-run",
-]
-
-# 8 tasks
-DMC_SPARSE = [
-    "cartpole-balance_sparse",
-    "cartpole-swingup_sparse",
-    "ball_in_cup-catch",
-    "finger-spin",
-    "finger-turn_easy",
-    "finger-turn_hard",
-    "reacher-easy",
-    "reacher-hard",
-]
-
-# 7 tasks
-DMC_HARD = [
-    "humanoid-stand",
-    "humanoid-walk",
-    "humanoid-run",
-    "dog-stand",
-    "dog-walk",
-    "dog-run",
-    "dog-trot",
-]
-
 
 def make_dmc_env(
     env_name: str,
@@ -78,6 +31,8 @@ class DMC:
         self.observation_dim = self.env.observation_space.shape[0]
         self.action_dim = self.env.action_space.shape[0]
         self.env.action_space.seed(seed)
+        self.action_scaler = float(self.env.env.action_space.high_repr)
+        self.action_repeat = 2
 
     # Called when stored in the replay buffer
     @property
@@ -89,14 +44,17 @@ class DMC:
         self.n_steps = 0
 
     def step(self, action):
-        self.state, reward_1, absorbing, _, _ = self.env.step(action)
+        # action repeat = 2
+        self.state, reward, absorbing, _, _ = self.env.step(self.action_scaler * action)
+        self.n_steps += 1
+
         if absorbing:
-            self.n_steps += 1
-            return reward_1, absorbing
+            return reward, True
         else:
             self.state, reward_2, absorbing, _, _ = self.env.step(action)
-            self.n_steps += 2
-            return reward_1 + reward_2, absorbing
+            self.n_steps += 1
+
+            return reward + reward_2, absorbing
 
     def random_action(self):
         return self.env.action_space.sample()

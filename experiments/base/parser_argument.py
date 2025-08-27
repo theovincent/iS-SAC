@@ -62,11 +62,11 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=256,
     )
     parser.add_argument(
-        "-ls",
-        "--learning_starts",
-        help="How many samples to collect before training starts.",
+        "-nis",
+        "--n_initial_samples",
+        help="Number of initial samples before the training starts.",
         type=int,
-        default=5000,
+        default=5_000,
     )
     parser.add_argument(
         "-uh",
@@ -83,13 +83,6 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         default=0.99,
     )
     parser.add_argument(
-        "-lr",
-        "--learning_rate",
-        help="Learning rate.",
-        type=float,
-        default=1e-3,
-    )
-    parser.add_argument(
         "-horizon",
         "--horizon",
         help="Horizon for truncation.",
@@ -100,16 +93,33 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         "-n",
         "--n_samples",
         type=int,
-        help="number of collected samples.",
-        default=1_000_000,
+        help="Number of collected samples.",
+        default=500_000,
     )
     parser.add_argument(
-        "-utd",
-        "--data_to_update",
-        help="Number of data points to collect per online Q-network update.",
+        "-tau",
+        "--tau",
+        help="Tau in target update.",
         type=float,
-        default=1,
+        default=5e-3,
     )
+    parser.add_argument(
+        "-bn",
+        "--batch_norm",
+        help="Flag to add batch norm.",
+        default=False,
+        action="store_true",
+    )
+    parser.add_argument(
+        "-a",
+        "--analysis",
+        help="Flag to run analysis with the algorithm (srank and dormant neurons).",
+        default=False,
+        action="store_true",
+    )
+
+
+def add_mlp_layer_norm_argument(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-fq",
         "--features_qf",
@@ -126,36 +136,46 @@ def add_base_arguments(parser: argparse.ArgumentParser):
         help="List of features for the actor.",
         default=[256, 256],
     )
-
-
-def add_tau(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-tau",
-        "--tau",
-        help="Tau in target update.",
-        type=float,
-        default=5e-3,
-    )
-
-
-def add_layer_norm(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-ln",
         "--layer_norm",
-        help="Flag to add layer norm for each layer.",
+        help="Flag to add layer norm.",
         default=False,
         action="store_true",
     )
 
 
-def add_batch_norm(parser: argparse.ArgumentParser):
+def add_learning_rate(parser: argparse.ArgumentParser):
     parser.add_argument(
-        "-bnm",
-        "--batch_norm_mode",
-        help="Batch normalization mode.",
-        type=str,
-        default="no",
-        choices=["no", "bn", "brn"],
+        "-lr",
+        "--learning_rate",
+        help="Learning rate.",
+        type=float,
+        default=1e-4,
+    )
+
+
+def add_learning_rate_schedule(parser: argparse.ArgumentParser):
+    parser.add_argument(
+        "-lri",
+        "--learning_rate_init",
+        help="Initial learning rate.",
+        type=float,
+        default=1e-4,
+    )
+    parser.add_argument(
+        "-lre",
+        "--learning_rate_end",
+        help="Ending learning rate.",
+        type=float,
+        default=1e-5,
+    )
+    parser.add_argument(
+        "-lrds",
+        "--learning_rate_decay_steps",
+        help="Length of the learning rate decay.",
+        type=int,
+        default=1_000_000,
     )
 
 
@@ -167,78 +187,66 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         type=int,
         default=3,
     )
-    parser.add_argument(
-        "-atu",
-        "--all_target_update",
-        help="Flag to enable all targets being updated.",
-        default=False,
-        action="store_true",
-    )
-    parser.add_argument(
-        "-lw",
-        "--loss_weights",
-        type=float,
-        nargs="*",
-        help="List of weights for actor and critic loss.",
-        default=None,
-    )
-
-
-def add_simba_parameters(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-snb",
-        "--simba_num_blocks",
-        help="Number of blocks in the SimBa critic network. If 0 then use classical MLP.",
-        type=int,
-        default=2,
-    )
 
 
 @output_added_arguments
 def add_sac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
+    add_mlp_layer_norm_argument(parser)
+    add_learning_rate(parser)
 
 
 @output_added_arguments
-def add_distsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
+def add_simbav1_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate(parser)
+
+
+@output_added_arguments
+def add_simbav2_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate_schedule(parser)
 
 
 @output_added_arguments
 def add_tfsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
+    add_mlp_layer_norm_argument(parser)
+    add_learning_rate(parser)
 
 
 @output_added_arguments
-def add_disttfsac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
+def add_tfsimbav1_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate(parser)
+
+
+@output_added_arguments
+def add_tfsimbav2_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate_schedule(parser)
 
 
 @output_added_arguments
 def add_issac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
+    add_mlp_layer_norm_argument(parser)
+    add_learning_rate(parser)
     add_n_bellman_iterations(parser)
 
 
 @output_added_arguments
-def add_distissac_arguments(parser: argparse.ArgumentParser):
-    add_tau(parser)
-    add_layer_norm(parser)
-    add_batch_norm(parser)
-    add_simba_parameters(parser)
+def add_issimbav1_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate(parser)
+    add_n_bellman_iterations(parser)
+
+
+@output_added_arguments
+def add_analysissimbav1_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate(parser)
+    add_n_bellman_iterations(parser)
+
+
+@output_added_arguments
+def add_issimbav2_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate_schedule(parser)
+    add_n_bellman_iterations(parser)
+
+
+@output_added_arguments
+def add_analysissimbav2_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate_schedule(parser)
     add_n_bellman_iterations(parser)
