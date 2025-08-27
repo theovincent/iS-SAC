@@ -199,7 +199,7 @@ class iSSAC:
     def soft_shift_params(self, params):
         # Shift the last weight matrix with shape (last_feature, 1 + n_bellman_iterations)
         # Reminder: 1 + self.n_bellman_iterations = [\bar{Q_0}, Q_1, ..., Q_K]
-        # Here we shifting: \bar{Q_0} <- \tau Q_1 + (1 - \tau) \bar{Q_0}
+        # Here we shift: \bar{Q_0} <- \tau Q_1 + (1 - \tau) \bar{Q_0}
         kernel = params["params"]["last_layer"]["kernel"]
         params["params"]["last_layer"]["kernel"] = kernel.at[:, 0].set(
             optax.incremental_update(kernel[:, 1], kernel[:, 0], self.tau)

@@ -22,7 +22,7 @@ class Analyzer:
         params_vector = params_to_vector(params["params"])
         grads_vector = params_to_vector(grads["params"])
 
-        # shapre (batch_size, last_hidden_dim) | (n_layers, n_neurons)
+        # shape (batch_size, last_hidden_dim) | (n_layers, n_neurons)
         feature_matrix, score_neurons = self.apply_critic(
             params, samples.state, samples.action, use_running_average=True
         )

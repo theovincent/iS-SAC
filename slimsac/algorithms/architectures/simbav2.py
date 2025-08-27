@@ -5,7 +5,7 @@ from slimsac.algorithms.architectures.simbav1 import RSObservationNorm
 
 
 class SimbaV2CriticNet(nn.Module):
-    # float64 should be used for normalizing the states and reward, otherwise float32 should be use
+    # float64 should be used for normalizing the states and reward, otherwise float32 should be used
     hidden_dim = 512
     batch_norm: bool
     n_heads: int = 1
