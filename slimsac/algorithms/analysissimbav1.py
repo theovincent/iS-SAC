@@ -269,8 +269,8 @@ class AnalysisSimbaV1:
         grad_is, (batch_stats, td_losses_is, td_is_k1) = jax.grad(compute_loss_is, has_aux=True)(critic_params)
 
         def extract_feature_gradients(gradients):
-            gradients["params"]["last_layer"]["kernel"] = gradients["params"]["last_layer"]["kernel"][:, 1]
-            gradients["params"]["last_layer"]["bias"] = gradients["params"]["last_layer"]["bias"][1]
+            gradients["last_layer"]["kernel"] = gradients["last_layer"]["kernel"][:, 1]
+            gradients["last_layer"]["bias"] = gradients["last_layer"]["bias"][1]
             return jnp.concat(
                 [
                     value_grad.reshape(-1)
@@ -281,9 +281,9 @@ class AnalysisSimbaV1:
                 ]
             )
 
-        grad_tb = extract_feature_gradients(grad_tb)
-        grad_tf = extract_feature_gradients(grad_tf)
-        grad_is = extract_feature_gradients(grad_is)
+        grad_tb = extract_feature_gradients(grad_tb["params"])
+        grad_tf = extract_feature_gradients(grad_tf["params"])
+        grad_is = extract_feature_gradients(grad_is["params"])
 
         return td_losses_is.sum(), (
             td_losses_is,
