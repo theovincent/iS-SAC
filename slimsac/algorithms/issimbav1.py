@@ -171,9 +171,9 @@ class iSSimbaV1:
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
     ):
-        return samples.reward.astype(np.float32) + (jnp.int32(1) - samples.is_terminal) * (self.gamma**self.update_horizon) * (
-            next_q_values - ent_coef * next_log_probs
-        )
+        return samples.reward.astype(np.float32) + (jnp.int32(1) - samples.is_terminal) * (
+            self.gamma**self.update_horizon
+        ) * (next_q_values - ent_coef * next_log_probs)
 
     def actor_loss_on_batch(self, actor_params, critic_params, log_ent_coef, samples, key):
         actions, log_probs = self.actor.apply(actor_params, samples.state, key)

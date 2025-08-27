@@ -30,7 +30,11 @@ class SimbaV2CriticNet(nn.Module):
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
-        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32), self.hidden_dim)
+        scaler = self.param(
+            "scaler_embedder",
+            nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32),
+            self.hidden_dim,
+        )
         x = scaler * x
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
@@ -99,10 +103,14 @@ class SimbaV2ActorNet(nn.Module):
         x = RSObservationNorm()(jnp.squeeze(state))
         # -- Embedder -- #
         # Shift: (x.shape[:-1] + (1,)) = (batch_size, 1) OR (1,)
-        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,)), dtype=jnp.float32)  * 3.0, axis=-1)
+        x = jnp.append(x, jnp.ones((x.shape[:-1] + (1,)), dtype=jnp.float32) * 3.0, axis=-1)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
-        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32), self.hidden_dim)
+        scaler = self.param(
+            "scaler_embedder",
+            nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32),
+            self.hidden_dim,
+        )
         x = scaler * x
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
@@ -112,14 +120,18 @@ class SimbaV2ActorNet(nn.Module):
             features=self.hidden_dim * 4, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
         )(x)
         scaler = self.param(
-            "scaler", nn.initializers.constant(jnp.sqrt(2 / (self.hidden_dim * 4)), dtype=jnp.float32), self.hidden_dim * 4
+            "scaler",
+            nn.initializers.constant(jnp.sqrt(2 / (self.hidden_dim * 4)), dtype=jnp.float32),
+            self.hidden_dim * 4,
         )
         x = scaler * x
         x = nn.relu(x) + 1e-8
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
-        scaler = self.param("scaler_interp", nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim), dtype=jnp.float32), self.hidden_dim)
+        scaler = self.param(
+            "scaler_interp", nn.initializers.constant(1 / jnp.sqrt(self.hidden_dim), dtype=jnp.float32), self.hidden_dim
+        )
         scale = (1 / 2) / (1 / jnp.sqrt(self.hidden_dim))
         x = res + scale * scaler * (x - res)
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)

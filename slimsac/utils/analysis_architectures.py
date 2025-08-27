@@ -91,7 +91,11 @@ class SimbaV2CriticAnalysisNet(nn.Module):
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False)(x)
-        scaler = self.param("scaler_embedder", nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32), self.hidden_dim)
+        scaler = self.param(
+            "scaler_embedder",
+            nn.initializers.constant(jnp.sqrt(2 / self.hidden_dim), dtype=jnp.float32),
+            self.hidden_dim,
+        )
         x = scaler * x
         x = x / jnp.maximum(jnp.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 

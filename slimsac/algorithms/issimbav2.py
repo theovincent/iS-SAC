@@ -189,9 +189,7 @@ class iSSimbaV2:
             # (batch_size, n_bellman_iterations, n_bins)
             repeated_distances_to_bin = jnp.repeat(distances_to_bin[:, jnp.newaxis], self.critic.n_heads - 1, axis=1)
             # Clip the maximum distance to 1 to weight the probabilities. shape (batch_size, n_bellman_iterations)
-            return jnp.sum(
-                (1 - jnp.minimum(repeated_distances_to_bin, 1)) * next_probs_q_values, axis=2
-            )
+            return jnp.sum((1 - jnp.minimum(repeated_distances_to_bin, 1)) * next_probs_q_values, axis=2)
 
         # shape (batch_size, n_bellman_iterations, n_bins)
         targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=2)(self.critic.bins))
