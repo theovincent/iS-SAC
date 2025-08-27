@@ -4,6 +4,7 @@ import jax
 
 
 class SimbaV1CriticNet(nn.Module):
+    # float64 should be used for normalizing the states, otherwise float32 should be use
     hidden_dim = 512
     batch_norm: bool
     n_heads: int = 1
