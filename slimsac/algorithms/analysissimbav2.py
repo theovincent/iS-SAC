@@ -261,7 +261,7 @@ class AnalysisSimbaV2:
 
             # shape (batch_size, n_bellman_iterations, n_bins)
             targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=1)(self.critic.bins))
-            cross_entropy_tb = -jnp.sum(targets_probs * probs_q_values, axis=1)
+            cross_entropy_tb = -jnp.sum(targets_probs * log_probs_q_values, axis=1)
 
             return cross_entropy_tb.mean(axis=0), cross_entropy_tb
 
@@ -292,7 +292,7 @@ class AnalysisSimbaV2:
 
             # shape (batch_size, n_bellman_iterations, n_bins)
             targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=1)(self.critic.bins))
-            cross_entropy_tf = -jnp.sum(targets_probs * probs_q_values, axis=1)
+            cross_entropy_tf = -jnp.sum(targets_probs * log_probs_q_values, axis=1)
 
             return cross_entropy_tf.mean(axis=0), cross_entropy_tf
 
@@ -329,7 +329,7 @@ class AnalysisSimbaV2:
 
             # shape (batch_size, n_bellman_iterations, n_bins)
             targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=2)(self.critic.bins))
-            cross_entropy_is = -jnp.sum(targets_probs * probs_q_values, axis=2)
+            cross_entropy_is = -jnp.sum(targets_probs * log_probs_q_values, axis=2)
 
             return cross_entropy_is.mean(axis=0).sum(), (
                 batch_stats,

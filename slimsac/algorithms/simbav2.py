@@ -206,7 +206,7 @@ class SimbaV2:
         # shape (batch_size, n_bins)
         targets_probs = jax.vmap(projection, out_axes=1)(self.critic.bins)
 
-        return -jnp.sum(targets_probs * probs_q_values, axis=1).mean(), batch_stats
+        return -jnp.sum(targets_probs * log_probs_q_values, axis=1).mean(), batch_stats
 
     def compute_target(
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array

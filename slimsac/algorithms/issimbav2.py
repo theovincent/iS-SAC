@@ -195,7 +195,7 @@ class iSSimbaV2:
 
         # shape (batch_size, n_bellman_iterations, n_bins)
         targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=2)(self.critic.bins))
-        losses = -jnp.sum(targets_probs * probs_q_values, axis=2).mean(axis=0)
+        losses = -jnp.sum(targets_probs * log_probs_q_values, axis=2).mean(axis=0)
 
         return losses.sum(), (losses, batch_stats)
 
