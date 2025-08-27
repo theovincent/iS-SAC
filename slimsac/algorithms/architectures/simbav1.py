@@ -11,7 +11,7 @@ class SimbaV1CriticNet(nn.Module):
     @nn.compact
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False) -> jnp.ndarray:
         x = RSObservationNorm()(jnp.squeeze(state))
-        x = jnp.concatenate([x, action], -1)
+        x = jnp.concatenate([x, action.astype(jnp.float32)], -1)
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
         x = nn.Dense(self.hidden_dim, kernel_init=nn.initializers.orthogonal(1.0))(x)
@@ -64,7 +64,7 @@ class SimbaV1ActorNet(nn.Module):
             )
             stds = jnp.exp(log_stds)
 
-            action_pre_tanh = means + stds * jax.random.normal(noise_key, shape=stds.shape)
+            action_pre_tanh = means + stds * jax.random.normal(noise_key, shape=stds.shape, dtype=jnp.float32)
             action = jnp.tanh(action_pre_tanh)
 
             # Gaussian log-prob: -1/2 ((x - mean) / std)^2 -1/2 log(2 pi) -log(sigma)

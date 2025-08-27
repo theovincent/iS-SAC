@@ -212,7 +212,7 @@ class SimbaV2:
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
     ):
         normalized_reward = self.critic.apply(params, samples.reward, method=self.critic.normalize_reward)
-        return normalized_reward + (1 - samples.is_terminal) * (self.gamma**self.update_horizon) * (
+        return normalized_reward + (jnp.int32(1) - samples.is_terminal) * (self.gamma**self.update_horizon) * (
             next_q_values - ent_coef * next_log_probs
         )
 

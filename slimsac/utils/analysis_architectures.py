@@ -16,7 +16,7 @@ class CriticAnalysisNet(nn.Module):
     def __call__(self, state: jnp.ndarray, action: jnp.ndarray, use_running_average=False):
         score_neurons = []
         x = jnp.squeeze(state)
-        x = jnp.concatenate([x, action], -1)
+        x = jnp.concatenate([x, action.astype(jnp.float32)], -1)
         if self.batch_norm:
             x = nn.BatchNorm(use_running_average)(x)
 

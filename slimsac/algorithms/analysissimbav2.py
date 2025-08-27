@@ -56,7 +56,7 @@ class AnalysisSimbaV2:
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
 
         # Entropy coefficient
-        self.log_ent_coef = jnp.log(0.01)
+        self.log_ent_coef = jnp.log(jnp.asarray(0.01, dtype=jnp.float32))
         self.entropy_optimizer = optax.adam(
             optax.linear_schedule(learning_rate_init, learning_rate_end, learning_rate_decay_steps)
         )
@@ -377,7 +377,7 @@ class AnalysisSimbaV2:
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
     ):
         normalized_reward = self.critic.apply(params, samples.reward, method=self.critic.normalize_reward)
-        return normalized_reward + (1 - samples.is_terminal) * (self.gamma**self.update_horizon) * (
+        return normalized_reward + (jnp.int32(1) - samples.is_terminal) * (self.gamma**self.update_horizon) * (
             next_q_values - ent_coef * next_log_probs
         )
 

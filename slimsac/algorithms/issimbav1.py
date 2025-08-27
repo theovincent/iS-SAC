@@ -39,7 +39,7 @@ class iSSimbaV1:
         self.actor_optimizer_state = self.actor_optimizer.init(self.actor_params)
 
         # Entropy coefficient
-        self.log_ent_coef = jnp.log(0.01)
+        self.log_ent_coef = jnp.log(jnp.asarray(0.01, dtype=jnp.float32))
         self.entropy_optimizer = optax.adamw(learning_rate, weight_decay=0.01)
         self.entropy_optimizer_state = self.entropy_optimizer.init(self.log_ent_coef)
         self.target_entropy = -np.float32(action_dim) / 2
@@ -171,7 +171,7 @@ class iSSimbaV1:
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
     ):
-        return samples.reward + (1 - samples.is_terminal) * (self.gamma**self.update_horizon) * (
+        return samples.reward.astype(np.float32) + (jnp.int32(1) - samples.is_terminal) * (self.gamma**self.update_horizon) * (
             next_q_values - ent_coef * next_log_probs
         )
 
