@@ -23,7 +23,7 @@ class Analyzer:
     def analyze(self, params, grads, samples, filter_last_layer):
         params_single = filter_last_layer(self.remove_double_q(params))
         grads_single = filter_last_layer(self.remove_double_q(grads))
-        params_norm, grads_norm, effective_lr = compute_norms(params_single, grads_single, filter_last_layer)
+        params_norm, grads_norm, effective_lr = compute_norms(params_single, grads_single)
 
         # shape (batch_size, last_hidden_dim) | (n_layers, n_neurons)
         feature_matrix, score_neurons = self.apply_critic(
@@ -39,10 +39,10 @@ class Analyzer:
         }
 
 
-def compute_norms(params, grads, filter_last_layer):
+def compute_norms(params_single, grads_single):
     # Ignore running statistics
-    params_leaves = jax.tree.leaves(filter_last_layer(params["params"]))
-    grads_leaves = jax.tree.leaves(filter_last_layer(grads["params"]))
+    params_leaves = jax.tree.leaves(params_single["params"])
+    grads_leaves = jax.tree.leaves(grads_single["params"])
     params_norm = 0
     grads_norm = 0
     effective_lr = 0

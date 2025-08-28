@@ -240,6 +240,6 @@ class iSSAC:
 
     def filter_last_layer(self, params):
         # no double Q function at this stage
-        params["last_layer"]["kernel"] = params["last_layer"]["kernel"][:, 1]
-        params["last_layer"]["bias"] = params["last_layer"]["bias"][1]
+        params["params"]["last_layer"]["kernel"] = params["params"]["last_layer"]["kernel"][:, 1]
+        params["params"]["last_layer"]["bias"] = params["params"]["last_layer"]["bias"][1]
         return params
