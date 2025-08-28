@@ -229,3 +229,8 @@ class iSSimbaV1:
 
     def get_model(self):
         return {"critic": self.critic_params, "actor": self.actor_params, "log_ent_coef": self.log_ent_coef}
+
+    def filter_last_layer(self, params):
+        params["last_layer"]["kernel"] = params["last_layer"]["kernel"][:, 1]
+        params["last_layer"]["bias"] = params["last_layer"]["bias"][1]
+        return params

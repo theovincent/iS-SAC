@@ -197,17 +197,19 @@ class iSSAC:
         return jnp.exp(log_ent_coef) * (entropy - self.target_entropy)
 
     def soft_shift_params(self, params):
-        # Shift the last weight matrix with shape (last_feature, 1 + n_bellman_iterations)
+        # Shift the last weight matrix with shape (2, last_feature, 1 + n_bellman_iterations)
         # Reminder: 1 + self.n_bellman_iterations = [\bar{Q_0}, Q_1, ..., Q_K]
         # Here we shift: \bar{Q_0} <- \tau Q_1 + (1 - \tau) \bar{Q_0}
         kernel = params["params"]["last_layer"]["kernel"]
-        params["params"]["last_layer"]["kernel"] = kernel.at[:, 0].set(
-            optax.incremental_update(kernel[:, 1], kernel[:, 0], self.tau)
+        params["params"]["last_layer"]["kernel"] = kernel.at[:, :, 0].set(
+            optax.incremental_update(kernel[:, :, 1], kernel[:, :, 0], self.tau)
         )
 
-        # Shift the last bias vector with shape (1 + n_bellman_iterations)
+        # Shift the last bias vector with shape (2, 1 + n_bellman_iterations)
         bias = params["params"]["last_layer"]["bias"]
-        params["params"]["last_layer"]["bias"] = bias.at[0].set(optax.incremental_update(bias[1], bias[0], self.tau))
+        params["params"]["last_layer"]["bias"] = bias.at[:, 0].set(
+            optax.incremental_update(bias[:, 1], bias[:, 0], self.tau)
+        )
 
         return params
 
@@ -235,3 +237,9 @@ class iSSAC:
 
     def get_model(self):
         return {"critic": self.critic_params, "actor": self.actor_params, "log_ent_coef": self.log_ent_coef}
+
+    def filter_last_layer(self, params):
+        # no double Q function at this stage
+        params["last_layer"]["kernel"] = params["last_layer"]["kernel"][:, 1]
+        params["last_layer"]["bias"] = params["last_layer"]["bias"][1]
+        return params

@@ -53,7 +53,11 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
                 }
 
                 if p["analysis"]:
-                    log_dict.update(analyzer.analyze(agent.critic_params, critic_grads, rb.sample(size=2048)))
+                    log_dict.update(
+                        analyzer.analyze(
+                            agent.critic_params, critic_grads, rb.sample(size=2048), agent.filter_last_layer
+                        )
+                    )
                 log_dict.update(agent.get_logs())
 
                 p["wandb"].log(log_dict)

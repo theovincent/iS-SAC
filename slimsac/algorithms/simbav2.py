@@ -267,3 +267,6 @@ class SimbaV2:
 
     def get_model(self):
         return {"critic": self.critic_params, "actor": self.actor_params, "log_ent_coef": self.log_ent_coef}
+
+    def filter_last_layer(self, params):
+        return params

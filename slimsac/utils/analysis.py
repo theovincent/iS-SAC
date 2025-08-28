@@ -9,41 +9,58 @@ class Analyzer:
     def __init__(self, p):
         if "simbav1" in p["algo_name"]:
             self.critic = SimbaV1CriticAnalysisNet(p["batch_norm"], p.get("n_bellman_iterations", 0) + 1)
+            self.remove_double_q = lambda params: params
         elif "simbav2" in p["algo_name"]:
             self.critic = SimbaV2CriticAnalysisNet(p["batch_norm"], p.get("n_bellman_iterations", 0) + 1)
+            self.remove_double_q = lambda params: params
         else:
             self.critic = CriticAnalysisNet(p["features_qf"], p["layer_norm"], p["batch_norm"])
+            self.remove_double_q = lambda params: jax.tree.map(lambda w: w[0], params)
 
         self.apply_critic = jax.jit(self.critic.apply, static_argnames="use_running_average")
 
-    @partial(jax.jit, static_argnames="self")
-    def analyze(self, params, grads, samples):
-        # Ignore running statistics
-        params_vector = params_to_vector(params["params"])
-        grads_vector = params_to_vector(grads["params"])
+    @partial(jax.jit, static_argnames=("self", "filter_last_layer"))
+    def analyze(self, params, grads, samples, filter_last_layer):
+        params_single = filter_last_layer(self.remove_double_q(params))
+        grads_single = filter_last_layer(self.remove_double_q(grads))
+        params_norm, grads_norm, effective_lr = compute_norms(params_single, grads_single, filter_last_layer)
 
         # shape (batch_size, last_hidden_dim) | (n_layers, n_neurons)
         feature_matrix, score_neurons = self.apply_critic(
-            params, samples.state, samples.action, use_running_average=True
+            params_single, samples.state, samples.action, use_running_average=True
         )
 
         return {
-            "analysis/params_norm": jnp.linalg.norm(params_vector),
-            "analysis/grads_norm": jnp.linalg.norm(grads_vector),
-            "analysis/effective_lr": compute_effective_lr(params["params"]),
+            "analysis/params_norm": params_norm,
+            "analysis/grads_norm": grads_norm,
+            "analysis/effective_lr": effective_lr,
             "analysis/srank": compute_srank(feature_matrix),
             "analysis/dead_neurons": compute_dead_neurons(score_neurons),
         }
 
 
-def params_to_vector(params):
-    params_flatten = jax.tree.map(lambda w: w.flatten(), params)
-    return jnp.concatenate(jax.tree.flatten(params_flatten)[0])
+def compute_norms(params, grads, filter_last_layer):
+    # Ignore running statistics
+    params_leaves = jax.tree.leaves(filter_last_layer(params["params"]))
+    grads_leaves = jax.tree.leaves(filter_last_layer(grads["params"]))
+    params_norm = 0
+    grads_norm = 0
+    effective_lr = 0
+    total_params_count = 0
 
+    for idx_w, w in enumerate(params_leaves):
+        param_norm = jnp.linalg.norm(w)
+        grad_norm = jnp.linalg.norm(grads_leaves[idx_w])
+        params_norm += jnp.square(param_norm) * w.size
+        grads_norm += jnp.square(grad_norm) * w.size
+        effective_lr += w.size * grad_norm / (param_norm + 1e-9)
+        total_params_count += w.size
 
-def compute_effective_lr(params):
-    effective_lr_dict = jax.tree.map(lambda w: 1 / (jnp.linalg.norm(w) + 1e-8), params)
-    return jnp.array(jax.tree.flatten(effective_lr_dict)[0]).mean()
+    return (
+        jnp.sqrt(params_norm / total_params_count),
+        jnp.sqrt(grads_norm / total_params_count),
+        effective_lr / total_params_count,
+    )
 
 
 def compute_srank(feature_matrix, delta=0.01):
