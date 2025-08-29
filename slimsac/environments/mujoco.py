@@ -25,7 +25,7 @@ class Mujoco:
         self.state, reward, absorbing, _, _ = self.env.step(self.action_scaler * action)
         self.n_steps += 1
 
-        return reward, absorbing
+        return reward, absorbing, None
 
     def random_action(self):
         return self.env.action_space.sample()

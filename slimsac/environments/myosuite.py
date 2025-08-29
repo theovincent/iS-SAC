@@ -37,16 +37,17 @@ class MyoSuite:
     def step(self, action):
         # action repeat = 2
         action = np.asarray(action)
-        self.state, reward, absorbing, _, _ = self.env.step(self.action_scaler * action)
+        self.state, reward, absorbing, _, info = self.env.step(self.action_scaler * action)
         self.n_steps += 1
+        success = int(info["solved"])
 
         if absorbing:
-            return reward, True
+            return reward, True, success
         else:
-            self.state, reward_2, absorbing, _, _ = self.env.step(self.action_scaler * action)
+            self.state, reward_2, absorbing, _, info = self.env.step(self.action_scaler * action)
             self.n_steps += 1
 
-            return reward + reward_2, absorbing
+            return reward + reward_2, absorbing, success + int(info["solved"])
 
     def random_action(self):
         return self.env.action_space.sample()
