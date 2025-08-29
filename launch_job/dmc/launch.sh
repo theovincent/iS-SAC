@@ -1,7 +1,79 @@
 #!/bin/bash
 
-for ENV in humanoid-stand # humanoid-stand humanoid-run dog-stand dog-run
-do
-    launch_job/dmc/normal/cluster_simbav1.sh --experiment_name V_$ENV --first_seed 1 --last_seed 5 --n_parallel_seeds 2
-    launch_job/dmc/normal/cluster_simbav1.sh --experiment_name V_BN_$ENV --first_seed 1 --last_seed 5 --n_parallel_seeds 2 --batch_norm
+ENVS=(
+  "humanoid-stand"
+  "humanoid-walk"
+  "humanoid-run"
+  "dog-stand"
+  "dog-walk"
+  "dog-run"
+  "dog-trot"
+)
+TOTAL_SEEDS="10"
+PARALLEL_SEEDS="5"
+
+run_cmds() {
+  algo="$1"
+  seeds="$2"
+  analysis="${3:-true}"
+  k="${4:-}"
+  bn="${5:-false}"
+  n_parallel="$6"
+
+  script="launch_job/dmc/nhrfau/cluster_${algo}.sh"
+  last=$((seeds / n_parallel))
+
+  A=""
+  [ "$analysis" = "true" ] && A=" -a"
+
+  LR_ARG=""
+  case "$algo" in
+    sac|tfsac|issac) LR_ARG=" -lr 1e-3";;
+  esac
+
+  BN=""; BN_prefix=""
+  if [ "$bn" = "true" ]; then
+    BN=" -bn"
+    BN_prefix="BN_"
+  fi
+
+  NBI=""; K_prefix=""
+  if [ "$algo" = "issimbav1" ] || [ "$algo" = "issimbav2" ] || [ "$algo" = "issac" ]; then
+    [ -n "$k" ] || { echo "need -k for $algo"; exit 1; }
+    NBI=" -nbi $k"
+    K_prefix="k${k}_"
+  fi
+
+  for env in $ENVS; do
+    bash $script$A$LR_ARG$BN$NBI -en V_${BN_prefix}${K_prefix}${env} --first_seed 1 --last_seed $last --n_parallel_seeds $n_parallel;
+  done
+}
+
+ALGO="" ; K="" ; SEEDS="$TOTAL_SEEDS" ; ANALYSIS="true" ; BN_ENABLED="false"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -algo_name) ALGO="$2"; shift 2;;
+    -k)         K="$2"; shift 2;;
+    -seeds)     SEEDS="$2"; shift 2;;
+    -analysis)  ANALYSIS="$2"; shift 2;;
+    -bn)        BN_ENABLED="true"; shift 1;;
+    *) echo "unknown arg: $1"; exit 1;;
+  esac
 done
+
+case "$ALGO" in
+  simbav1|simbav2|tfsimbav1|tfsimbav2|issimbav1|issimbav2|sac|tfsac|issac) ;;
+  *) echo "bad -algo_name: $ALGO"; exit 1;;
+esac
+
+if [ "$ALGO" = "issimbav1" ] || [ "$ALGO" = "issimbav2" ] || [ "$ALGO" = "issac" ]; then
+  [ -n "$K" ] || { echo "need -k for $ALGO"; exit 1; }
+fi
+
+if (( SEEDS % PARALLEL_SEEDS != 0 )); then
+  echo "bad args: seeds ($SEEDS) must be a multiple of PARALLEL_SEEDS ($PARALLEL_SEEDS)"
+  exit 1
+fi
+
+run_cmds "$ALGO" "$SEEDS" "$ANALYSIS" "$K" "$BN_ENABLED" "$PARALLEL_SEEDS"
