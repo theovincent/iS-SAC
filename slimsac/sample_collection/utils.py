@@ -38,7 +38,8 @@ def evaluate_policy(env, agent, p):
         reward, absorbing, success = env.step(action)
         episode_end = absorbing or env.n_steps >= p["horizon"]
         total_reward += reward
-        total_success += success
+        if success:
+            total_success += success
         length += 1
 
     return total_reward, int(total_success > 0), length

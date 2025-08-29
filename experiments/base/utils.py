@@ -126,9 +126,9 @@ def save_data(p: dict, episode_returns: list, episode_successes: list, episode_l
     os.makedirs(os.path.join(p["save_path"], "models"), exist_ok=True)
     model_path = os.path.join(p["save_path"], f"models/{p['seed']}")
 
-    json.dump(
-        {"episode_lengths": episode_lengths, "episode_returns": episode_returns, "episode_successes": episode_returns},
-        open(episode_returns_and_lengths_path, "w"),
-        indent=4,
-    )
+    data = {"episode_lengths": episode_lengths, "episode_returns": episode_returns}
+    if episode_successes is not None:
+        data["episode_successes"] = episode_successes
+
+    json.dump(data, open(episode_returns_and_lengths_path, "w"), indent=4)
     pickle.dump(model, open(model_path, "wb"))

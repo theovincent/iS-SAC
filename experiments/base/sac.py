@@ -39,6 +39,7 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
             rolling_successes.append(episode_success > 0)
             rolling_lengths.append(episode_length)
             episode_return = 0
+            episode_success = 0
             episode_length = 0
 
         if n_training_steps >= p["n_initial_samples"]:
@@ -75,4 +76,7 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
 
                 p["wandb"].log(log_dict)
 
-    save_data(p, list(rolling_returns), list(rolling_successes), list(rolling_lengths), agent.get_model())
+    list_rolling_successes = None
+    if success is not None:
+        list_rolling_successes = list(rolling_successes)
+    save_data(p, list(rolling_returns), list_rolling_successes, list(rolling_lengths), agent.get_model())
