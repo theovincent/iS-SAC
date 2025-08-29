@@ -57,7 +57,7 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
                     "fps": n_training_steps / (time.time() - start_time),
                 }
 
-                if success:
+                if success is not None:
                     log_dict.update(
                         {
                             "performances/train_success": np.mean(rolling_successes),
