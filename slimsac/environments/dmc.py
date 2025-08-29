@@ -51,7 +51,7 @@ class DMC:
         if absorbing:
             return reward, True
         else:
-            self.state, reward_2, absorbing, _, _ = self.env.step(action)
+            self.state, reward_2, absorbing, _, _ = self.env.step(self.action_scaler * action)
             self.n_steps += 1
 
             return reward + reward_2, absorbing

@@ -298,6 +298,10 @@ class iSSimbaV2:
         return params
 
     def filter_last_layer(self, params):
-        params["params"]["last_layer"]["kernel"] = params["params"]["last_layer"]["kernel"][:, self.critic.n_bins : 2 * self.critic.n_bins]
-        params["params"]["last_layer"]["bias"] = params["params"]["last_layer"]["bias"][self.critic.n_bins : 2 * self.critic.n_bins]
+        params["params"]["last_layer"]["kernel"] = params["params"]["last_layer"]["kernel"][
+            :, self.critic.n_bins : 2 * self.critic.n_bins
+        ]
+        params["params"]["last_layer"]["bias"] = params["params"]["last_layer"]["bias"][
+            self.critic.n_bins : 2 * self.critic.n_bins
+        ]
         return params
