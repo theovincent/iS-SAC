@@ -1,19 +1,19 @@
 #!/bin/bash
 
 ENVS=(
-  "myo-reach"
+  #"myo-reach"
   "myo-reach-hard"
-  "myo-pose"
-  "myo-pose-hard"
-  "myo-obj-hold"
+  #"myo-pose"
+  #"myo-pose-hard"
+  #"myo-obj-hold"
   "myo-obj-hold-hard"
-  "myo-key-turn"
+  #"myo-key-turn"
   "myo-key-turn-hard"
-  "myo-pen-twirl"
+  #"myo-pen-twirl"
   "myo-pen-twirl-hard"
 )
-TOTAL_SEEDS="10"
-PARALLEL_SEEDS="5"
+TOTAL_SEEDS=6
+PARALLEL_SEEDS=3
 
 run_cmds() {
   algo="$1"
@@ -47,7 +47,7 @@ run_cmds() {
     K_prefix="k${k}_"
   fi
 
-  for env in $ENVS; do
+  for env in "${ENVS[@]}"; do
     bash $script$A$LR_ARG$BN$NBI -horizon 100 -en V_${BN_prefix}${K_prefix}${env} --first_seed 1 --last_seed $last --n_parallel_seeds $n_parallel;
   done
 }
