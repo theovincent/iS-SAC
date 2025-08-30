@@ -48,7 +48,7 @@ def train(key: jax.random.PRNGKey, p: dict, agent: SAC, env, eval_env, rb: Repla
                 critic_grads = agent.update_online_params(rb, key)
 
             if n_training_steps % 10_000 == 0:
-                eval_reward, eval_ep_length, eval_success = evaluate_policy(eval_env, agent, p)
+                eval_reward, eval_success, eval_ep_length = evaluate_policy(eval_env, agent, p)
                 log_dict = {
                     "n_training_steps": n_training_steps,
                     "performances/eval_reward": eval_reward,
