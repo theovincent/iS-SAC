@@ -180,7 +180,6 @@ tensorboard==2.18.0
 tensorboard-data-server==0.7.2
 tensorflow-probability==0.25.0
 tensorstore==0.1.76
-termcolor==3.1.0
 terminado==0.18.1
 tinycss2==1.4.0
 tkinter-gl==1.0
