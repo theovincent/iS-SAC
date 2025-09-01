@@ -8,6 +8,20 @@ from slimsac.algorithms.architectures.simbav1 import SimbaV1CriticNet, SimbaV1Ac
 from slimsac.sample_collection.replay_buffer import ReplayBuffer, ReplayElement
 
 
+@jax.jit
+def compute_spearman_correlation(q1, q2):
+    rank_q1 = jnp.argsort(jnp.argsort(q1))
+    rank_q2 = jnp.argsort(jnp.argsort(q2))
+
+    rank_q1_c = rank_q1 - rank_q1.mean()
+    rank_q2_c = rank_q2 - rank_q2.mean()
+
+    dot_product = jnp.dot(rank_q1_c, rank_q2_c)
+    norm_q1_c = jnp.linalg.norm(rank_q1_c)
+    norm_q2_c = jnp.linalg.norm(rank_q2_c)
+
+    return dot_product / (norm_q1_c * norm_q2_c + 1e-8)
+
 class iSSimbaV1:
     def __init__(
         self,
@@ -49,6 +63,8 @@ class iSSimbaV1:
         self.tau = tau
 
         self.cumulated_critic_losses = np.zeros(n_bellman_iterations, dtype=np.float32)
+        self.cumulated_pearson_correlations = np.zeros(n_bellman_iterations + 1, dtype=np.float32)
+        self.cumulated_spearman_correlations = np.zeros(n_bellman_iterations + 1, dtype=np.float32)
         self.cumulated_actor_loss = 0
         self.cumulated_entropy_loss = 0
 
@@ -66,6 +82,8 @@ class iSSimbaV1:
             self.cumulated_critic_losses,
             self.cumulated_actor_loss,
             self.cumulated_entropy_loss,
+            self.cumulated_pearson_correlations,
+            self.cumulated_spearman_correlations,
         ) = self.learn_on_batch(
             self.critic_params,
             self.actor_params,
@@ -76,6 +94,8 @@ class iSSimbaV1:
             self.cumulated_critic_losses,
             self.cumulated_actor_loss,
             self.cumulated_entropy_loss,
+            self.cumulated_pearson_correlations,
+            self.cumulated_spearman_correlations,
             batch_samples,
             key,
         )
@@ -94,13 +114,15 @@ class iSSimbaV1:
         cumulated_critic_losses,
         cumulated_actor_loss,
         cumulated_entropy_loss,
+        cumulated_pearson_correlations,
+        cumulated_spearman_correlations,
         batch_samples,
         key,
     ):
         critic_key, actor_key = jax.random.split(key, 2)
 
         # Update critic
-        critic_grads, (critic_losses, batch_stats) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
+        critic_grads, (critic_losses, batch_stats, pearson_correlation, spearman_correlation) = jax.grad(self.critic_loss_on_batch, has_aux=True)(
             critic_params, actor_params, log_ent_coef, batch_samples, critic_key
         )
         critic_updates, critic_optimizer_state = self.critic_optimizer.update(
@@ -134,6 +156,8 @@ class iSSimbaV1:
         cumulated_critic_losses = (1 - self.tau) * cumulated_critic_losses + self.tau * critic_losses
         cumulated_actor_loss = (1 - self.tau) * cumulated_actor_loss + self.tau * actor_loss
         cumulated_entropy_loss = (1 - self.tau) * cumulated_entropy_loss + self.tau * entropy_loss
+        cumulated_pearson_correlations = (1 - self.tau) * cumulated_pearson_correlations + self.tau * pearson_correlation
+        cumulated_spearman_correlations = (1 - self.tau) * cumulated_spearman_correlations + self.tau * spearman_correlation
 
         return (
             critic_params,
@@ -146,6 +170,8 @@ class iSSimbaV1:
             cumulated_critic_losses,
             cumulated_actor_loss,
             cumulated_entropy_loss,
+            cumulated_pearson_correlations,
+            cumulated_spearman_correlations,
         )
 
     def critic_loss_on_batch(self, critic_params, actor_params, log_ent_coef, samples, key):
@@ -158,6 +184,12 @@ class iSSimbaV1:
             jnp.concatenate((samples.state, samples.next_state)),
             jnp.concatenate((samples.action, next_actions)),
         )
+        pearson_correlation = jax.vmap(lambda q1, q2: jnp.corrcoef(q1, q2)[0, 1], in_axes=(None, 1), out_axes=0)(
+            all_q_values[:, 1], all_q_values
+        )
+        spearman_correlation = jax.vmap(compute_spearman_correlation, in_axes=(None, 1), out_axes=0)(
+            all_q_values[:, 1], all_q_values
+        )
 
         # shape (batch_size)
         targets = jax.vmap(self.compute_target, in_axes=(0, 0, None, 0))(
@@ -166,7 +198,7 @@ class iSSimbaV1:
         targets = jax.lax.stop_gradient(targets)
         losses = jnp.square(all_q_values[:batch_size, 1:] - targets).mean(axis=0)
 
-        return losses.sum(), (losses, batch_stats)
+        return losses.sum(), (losses, batch_stats, pearson_correlation, spearman_correlation)
 
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -225,6 +257,9 @@ class iSSimbaV1:
         }
         for idx_network in range(min(len(self.cumulated_critic_losses), 5)):
             logs[f"networks/{idx_network}_critic_loss"] = self.cumulated_critic_losses[idx_network]
+        for idx_network in range(len(self.cumulated_pearson_correlations)):
+            logs[f"correlations/{idx_network}_p_correlation"] = self.cumulated_pearson_correlations[idx_network]
+            logs[f"correlations/{idx_network}_s_correlation"] = self.cumulated_spearman_correlations[idx_network]
         return logs
 
     def get_model(self):
