@@ -166,7 +166,7 @@ class iSSimbaV1:
         targets = jax.lax.stop_gradient(targets)
         losses = jnp.square(all_q_values[:batch_size, 1:] - targets).mean(axis=0)
 
-        return losses.mean(), (losses, batch_stats)
+        return losses.sum(), (losses, batch_stats)
 
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -181,7 +181,7 @@ class iSSimbaV1:
         # shape (batch_size, n_bellman_iterations + 1)
         q_values = self.critic.apply(critic_params, samples.state, actions, use_running_average=True)
 
-        losses = jnp.exp(log_ent_coef) * log_probs - q_values[:, 1:].mean(axis=1)
+        losses = jnp.exp(log_ent_coef) * log_probs - q_values[:, 1]
         return losses.mean(), -log_probs.mean()
 
     def entropy_loss(self, log_ent_coef, entropy):
