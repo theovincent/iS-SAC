@@ -166,7 +166,7 @@ class iSSimbaV1:
         targets = jax.lax.stop_gradient(targets)
         losses = jnp.square(all_q_values[:batch_size, 1:] - targets).mean(axis=0)
 
-        return losses.sum(), (losses, batch_stats)
+        return losses[0], (losses, batch_stats)
 
     def compute_target(
         self, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
