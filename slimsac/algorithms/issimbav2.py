@@ -195,7 +195,7 @@ class iSSimbaV2:
         targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=2)(self.critic.bins))
         losses = -jnp.sum(targets_probs * log_probs_q_values, axis=2).mean(axis=0)
 
-        return losses.sum(), (losses, batch_stats)
+        return losses.mean(), (losses, batch_stats)
 
     def compute_target(
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
