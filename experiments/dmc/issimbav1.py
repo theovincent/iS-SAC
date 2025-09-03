@@ -47,6 +47,7 @@ def run(argvs=sys.argv[1:]):
         tau=p["tau"],
         batch_norm=p["batch_norm"],
         n_bellman_iterations=p["n_bellman_iterations"],
+        loss_discount=p["loss_discount"],
     )
     train(train_key, p, agent, env, eval_env, rb)
 

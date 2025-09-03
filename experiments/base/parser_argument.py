@@ -187,6 +187,13 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         type=int,
         default=3,
     )
+    parser.add_argument(
+        "-ld",
+        "--loss_discount",
+        help="Discount value for q_value aggregation",
+        type=float,
+        default=1.0,
+    )
 
 
 @output_added_arguments
