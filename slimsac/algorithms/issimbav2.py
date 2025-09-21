@@ -29,6 +29,7 @@ class iSSimbaV2:
         tau: float,
         batch_norm: bool,
         n_bellman_iterations: int,
+        loss_discount: float,
     ):
         actor_key, critic_key = jax.random.split(key)
 
@@ -68,6 +69,9 @@ class iSSimbaV2:
         self.cumulated_critic_losses = np.zeros(n_bellman_iterations, dtype=np.float32)
         self.cumulated_actor_loss = 0
         self.cumulated_entropy_loss = 0
+
+        self.loss_discounts = jnp.power(loss_discount, jnp.arange(n_bellman_iterations)).astype(jnp.float32)
+        self.normalized_loss_discounts = self.loss_discounts / self.loss_discounts.sum()
 
     def update_online_params(self, replay_buffer: ReplayBuffer, key):
         batch_samples = replay_buffer.sample()
@@ -195,7 +199,7 @@ class iSSimbaV2:
         targets_probs = jax.lax.stop_gradient(jax.vmap(projection, out_axes=2)(self.critic.bins))
         losses = -jnp.sum(targets_probs * log_probs_q_values, axis=2).mean(axis=0)
 
-        return losses.sum(), (losses, batch_stats)
+        return jnp.dot(losses, self.loss_discounts), (losses, batch_stats)
 
     def compute_target(
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
@@ -213,7 +217,7 @@ class iSSimbaV2:
         q_bins_probs = nn.softmax(q_bins_logits, axis=-1)
         q_values = q_bins_probs[:, 1:] @ self.critic.bins
 
-        losses = jnp.exp(log_ent_coef) * log_probs - q_values.mean(axis=1)
+        losses = jnp.exp(log_ent_coef) * log_probs - jnp.dot(q_values, self.normalized_loss_discounts)
         return losses.mean(), -log_probs.mean()
 
     def entropy_loss(self, log_ent_coef, entropy):
