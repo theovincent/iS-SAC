@@ -167,7 +167,9 @@ class SimbaV2:
 
     def critic_loss_on_batch(self, critic_params, critic_target_params, actor_params, log_ent_coef, samples, key):
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
-        return jax.vmap(self.critic_loss, in_axes=(None, None, 0, 0, 0, None))(critic_params, critic_target_params, samples, next_actions, next_log_probs, log_ent_coef).mean()
+        return jax.vmap(self.critic_loss, in_axes=(None, None, 0, 0, 0, None))(
+            critic_params, critic_target_params, samples, next_actions, next_log_probs, log_ent_coef
+        ).mean()
 
     def critic_loss(self, params, target_params, sample, next_action, next_log_prob, log_ent_coef):
         logit_q_value = self.critic.apply(params, sample.state, sample.action)
@@ -176,7 +178,9 @@ class SimbaV2:
         next_prob_q_value = nn.softmax(logit_next_q_value, axis=-1)
         log_prob_q_value = nn.log_softmax(logit_q_value, axis=-1)
 
-        target_location_ = self.compute_target(target_params, sample, self.critic.bins, jnp.exp(log_ent_coef), next_log_prob)
+        target_location_ = self.compute_target(
+            target_params, sample, self.critic.bins, jnp.exp(log_ent_coef), next_log_prob
+        )
         target_location = jnp.clip(target_location_, self.critic.bins[0], self.critic.bins[-1])
 
         def projection(bin_location):

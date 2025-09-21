@@ -165,12 +165,14 @@ class iSSimbaV2:
 
     def critic_loss_on_batch(self, critic_params, actor_params, log_ent_coef, samples, key):
         next_actions, next_log_probs = self.actor.apply(actor_params, samples.next_state, key)
-        losses = jax.vmap(self.critic_loss, in_axes=(None, 0, 0, 0, None))(critic_params, samples, next_actions, next_log_probs, log_ent_coef).mean(axis=0)
+        losses = jax.vmap(self.critic_loss, in_axes=(None, 0, 0, 0, None))(
+            critic_params, samples, next_actions, next_log_probs, log_ent_coef
+        ).mean(axis=0)
 
         return jnp.dot(losses, self.loss_discounts)
 
     def critic_loss(self, params, sample, next_action, next_log_prob, log_ent_coef):
-        logit_q_value = self.critic.apply(params,sample.state, sample.action)
+        logit_q_value = self.critic.apply(params, sample.state, sample.action)
         logit_next_q_value = self.critic.apply(params, sample.next_state, next_action)
 
         next_prob_q_value = nn.softmax(logit_next_q_value[:-1], axis=-1)
@@ -191,7 +193,6 @@ class iSSimbaV2:
         loss = -jnp.sum(target_prob * log_prob_q_value, axis=1)
 
         return loss
-
 
     def compute_target(
         self, params, samples: ReplayElement, next_q_values: jax.Array, ent_coef: float, next_log_probs: jax.Array
