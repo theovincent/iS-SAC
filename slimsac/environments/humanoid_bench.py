@@ -21,7 +21,7 @@ _mjr.MujocoRenderer._get_viewer = lambda self, render_mode: None
 class HumanoidBench:
     def __init__(self, task_name, seed):
         self.rng = np.random.default_rng(seed)
-        self.env = gym.make(task_name + "-v0", seed)
+        self.env = gym.make(task_name + "-v0", seed=seed)
         self.observation_dim = self.env.observation_space.shape[0]
         self.action_dim = self.env.action_space.shape[0]
         self.env.action_space.seed(seed)

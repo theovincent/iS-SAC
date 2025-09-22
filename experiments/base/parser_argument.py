@@ -213,6 +213,11 @@ def add_simbav2_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
+def add_simbav2_doubleq_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate_schedule(parser)
+
+
+@output_added_arguments
 def add_tfsac_arguments(parser: argparse.ArgumentParser):
     add_mlp_layer_norm_argument(parser)
     add_learning_rate(parser)

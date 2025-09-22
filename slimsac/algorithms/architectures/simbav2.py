@@ -193,4 +193,9 @@ def weight_normalization(params):
 
 def normalize_matrix(w):
     # Do not normalize bias
-    return w / jnp.maximum(jnp.linalg.norm(w, axis=0, keepdims=True), 1e-8) if w.ndim == 2 else w
+    doubleq_offset = 1 if w.shape[0] == 2 else 0
+    return (
+        w / jnp.maximum(jnp.linalg.norm(w, axis=doubleq_offset, keepdims=True), 1e-8)
+        if w.ndim == 2 + doubleq_offset
+        else w
+    )
