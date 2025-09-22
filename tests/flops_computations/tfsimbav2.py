@@ -173,9 +173,12 @@ class TFSimbaV2:
         logit_q_value = all_logits_q_values[:batch_size]
         logit_next_q_value = all_logits_q_values[batch_size:]
 
-        return jax.vmap(self.critic_loss, in_axes=(None, 0, 0, 0, 0, None))(
-            critic_params, samples, logit_q_value, logit_next_q_value, next_log_probs, log_ent_coef
-        ).mean(), batch_stats
+        return (
+            jax.vmap(self.critic_loss, in_axes=(None, 0, 0, 0, 0, None))(
+                critic_params, samples, logit_q_value, logit_next_q_value, next_log_probs, log_ent_coef
+            ).mean(),
+            batch_stats,
+        )
 
     def critic_loss(self, params, sample, logit_q_value, logit_next_q_value, next_log_prob, log_ent_coef):
         next_prob_q_value = nn.softmax(logit_next_q_value, axis=-1)

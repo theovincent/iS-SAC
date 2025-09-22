@@ -1,4 +1,5 @@
 import os
+
 os.environ["MUJOCO_GL"] = "glfw"
 
 import gymnasium as gym
@@ -13,7 +14,9 @@ for _, cls in inspect.getmembers(hb_env, inspect.isclass):
         md["render_modes"] = ["human", "rgb_array", "depth_array"]
 
 from gymnasium.envs.mujoco import mujoco_rendering as _mjr
+
 _mjr.MujocoRenderer._get_viewer = lambda self, render_mode: None
+
 
 class HumanoidBench:
     def __init__(self, task_name, seed):
