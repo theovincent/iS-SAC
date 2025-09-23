@@ -17,8 +17,8 @@ class Analyzer:
             self.critic = CriticAnalysisNet(p["features_qf"], p["layer_norm"], p["batch_norm"])
             self.remove_double_q = lambda params: jax.tree.map(lambda w: w[0], params)
 
-        if "double_q" in p["algo_name"]:
-            self.remove_double_q = lambda params: jax.tree.map(lambda w: w[0] if w.shape[0] == 2 else w, params)
+        if "doubleq" in p["algo_name"]:
+            self.remove_double_q = lambda params: jax.tree.map(lambda w: w[0], params)
 
         self.apply_critic = jax.jit(self.critic.apply, static_argnames="use_running_average")
 
