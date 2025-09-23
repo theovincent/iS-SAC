@@ -11,7 +11,7 @@ jax.config.update("jax_enable_x64", True)
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
 from slimsac.environments.humanoid_bench import HumanoidBench
-from slimsac.algorithms.simbav2_doubleq import SimbaV2DoubleQ
+from slimsac.algorithms.simbav2doubleq import SimbaV2DoubleQ
 from slimsac.sample_collection.replay_buffer import ReplayBuffer
 from slimsac.sample_collection.samplers import UniformSamplingDistribution
 

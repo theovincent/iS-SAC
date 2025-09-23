@@ -213,7 +213,7 @@ def add_simbav2_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_simbav2_doubleq_arguments(parser: argparse.ArgumentParser):
+def add_simbav2doubleq_arguments(parser: argparse.ArgumentParser):
     add_learning_rate_schedule(parser)
 
 
@@ -234,7 +234,7 @@ def add_tfsimbav2_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_tfsimbav2_doubleq_arguments(parser: argparse.ArgumentParser):
+def add_tfsimbav2doubleq_arguments(parser: argparse.ArgumentParser):
     add_learning_rate_schedule(parser)
 
 
@@ -264,7 +264,7 @@ def add_issimbav2_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_issimbav2_doubleq_arguments(parser: argparse.ArgumentParser):
+def add_issimbav2doubleq_arguments(parser: argparse.ArgumentParser):
     add_learning_rate_schedule(parser)
     add_n_bellman_iterations(parser)
 
