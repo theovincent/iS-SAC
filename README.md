@@ -10,4 +10,4 @@ pip install -e .[dev,gpu]
 ```
 
 ## Running experiments
-The script `launch_job/dmc/launch.sh` trains an iS-SAC (K=9) agent with the SimbaV2 architecture, BatchNorm and a loss discount of 0.25 on a local machine, on the DMC task dog-walk.
+The script `launch_job/dmc/launch.sh` trains an iS-SAC (K=9) agent with the SimbaV2 architecture and BatchNorm on a local machine, on the DMC task dog-walk.
