@@ -1,0 +1,1 @@
+launch_job/dmc/normal/local_issimbav2.sh -bn -ld 0.25 -nbi 9 --first_seed 1 --last_seed 1 -en discount_025_BN_k9_dog-walk
