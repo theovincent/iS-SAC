@@ -64,7 +64,7 @@ function parse_arguments() {
     fi
     if [[ $TMUX_NAME == "" ]]
     then
-        TMUX_NAME=slimsac
+        TMUX_NAME=issac
     fi
 
     [ -d experiments/$ENV_NAME/logs/$EXPERIMENT_NAME/$ALGO_NAME ] || mkdir -p experiments/$ENV_NAME/logs/$EXPERIMENT_NAME/$ALGO_NAME
