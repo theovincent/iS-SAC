@@ -49,12 +49,12 @@ class DMC:
         self.n_steps += 1
 
         if absorbing:
-            return reward, True, None
+            return reward, True
         else:
             self.state, reward_2, absorbing, _, _ = self.env.step(self.action_scaler * action)
             self.n_steps += 1
 
-            return reward + reward_2, absorbing, None
+            return reward + reward_2, absorbing
 
     def random_action(self):
         return self.env.action_space.sample()
