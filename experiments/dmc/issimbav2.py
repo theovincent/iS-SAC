@@ -10,10 +10,10 @@ jax.config.update("jax_enable_x64", True)
 
 from experiments.base.sac import train
 from experiments.base.utils import prepare_logs
-from slimsac.environments.dmc import DMC
-from slimsac.algorithms.issimbav2 import iSSimbaV2
-from slimsac.sample_collection.replay_buffer import ReplayBuffer
-from slimsac.sample_collection.samplers import UniformSamplingDistribution
+from issac.environments.dmc import DMC
+from issac.algorithms.issimbav2 import iSSimbaV2
+from issac.sample_collection.replay_buffer import ReplayBuffer
+from issac.sample_collection.samplers import UniformSamplingDistribution
 
 
 def run(argvs=sys.argv[1:]):

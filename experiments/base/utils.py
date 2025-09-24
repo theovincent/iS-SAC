@@ -20,7 +20,7 @@ def prepare_logs(env_name: str, algo_name: str, argvs: List[str]):
     agent_params = parser_argument.__dict__[f"add_{algo_name}_arguments"](parser)
     p = vars(parser.parse_args(argvs))
     p["env_name"] = env_name
-    if env_name in ["mujoco", "dmc", "myosuite", "humanoid_bench"]:
+    if env_name in ["dmc"]:
         p["task_name"] = p["experiment_name"].split("_")[-1]
     p["algo_name"] = algo_name
     p["save_path"] = os.path.join(
@@ -120,15 +120,13 @@ def store_params(p: dict, shared_params: List[str], agent_params: List[str]):
     json.dump(ordered_params_dict, open(params_path, "w"), indent=4)
 
 
-def save_data(p: dict, episode_returns: list, episode_successes: list, episode_lengths: list, model):
+def save_data(p: dict, episode_returns: list, episode_lengths: list, model):
     os.makedirs(os.path.join(p["save_path"], "episode_returns_and_lengths"), exist_ok=True)
     episode_returns_and_lengths_path = os.path.join(p["save_path"], f"episode_returns_and_lengths/{p['seed']}.json")
     os.makedirs(os.path.join(p["save_path"], "models"), exist_ok=True)
     model_path = os.path.join(p["save_path"], f"models/{p['seed']}")
 
     data = {"episode_lengths": episode_lengths, "episode_returns": episode_returns}
-    if episode_successes is not None:
-        data["episode_successes"] = episode_successes
 
     json.dump(data, open(episode_returns_and_lengths_path, "w"), indent=4)
     pickle.dump(model, open(model_path, "wb"))

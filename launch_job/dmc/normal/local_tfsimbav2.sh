@@ -5,7 +5,7 @@ parse_arguments $@
 
 if ! tmux has-session -t slimsac; then
     tmux new-session -d -s slimsac
-    echo "Created new tmux session - slimsac"
+    echo "Created new tmux session - tfsimbav2"
 fi
 
 tmux send-keys -t slimsac "cd $(pwd)" ENTER

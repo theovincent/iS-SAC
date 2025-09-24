@@ -119,41 +119,6 @@ def add_base_arguments(parser: argparse.ArgumentParser):
     )
 
 
-def add_mlp_layer_norm_argument(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-fq",
-        "--features_qf",
-        type=int,
-        nargs="*",
-        help="List of features for the Q-networks.",
-        default=[256, 256],
-    )
-    parser.add_argument(
-        "-fpi",
-        "--features_pi",
-        type=int,
-        nargs="*",
-        help="List of features for the actor.",
-        default=[256, 256],
-    )
-    parser.add_argument(
-        "-ln",
-        "--layer_norm",
-        help="Flag to add layer norm.",
-        default=False,
-        action="store_true",
-    )
-
-
-def add_learning_rate(parser: argparse.ArgumentParser):
-    parser.add_argument(
-        "-lr",
-        "--learning_rate",
-        help="Learning rate.",
-        type=float,
-        default=1e-4,
-    )
-
 
 def add_learning_rate_schedule(parser: argparse.ArgumentParser):
     parser.add_argument(
@@ -197,35 +162,8 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_sac_arguments(parser: argparse.ArgumentParser):
-    add_mlp_layer_norm_argument(parser)
-    add_learning_rate(parser)
-
-
-@output_added_arguments
-def add_simbav1_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate(parser)
-
-
-@output_added_arguments
 def add_simbav2_arguments(parser: argparse.ArgumentParser):
     add_learning_rate_schedule(parser)
-
-
-@output_added_arguments
-def add_simbav2doubleq_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate_schedule(parser)
-
-
-@output_added_arguments
-def add_tfsac_arguments(parser: argparse.ArgumentParser):
-    add_mlp_layer_norm_argument(parser)
-    add_learning_rate(parser)
-
-
-@output_added_arguments
-def add_tfsimbav1_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate(parser)
 
 
 @output_added_arguments
@@ -234,42 +172,6 @@ def add_tfsimbav2_arguments(parser: argparse.ArgumentParser):
 
 
 @output_added_arguments
-def add_tfsimbav2doubleq_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate_schedule(parser)
-
-
-@output_added_arguments
-def add_issac_arguments(parser: argparse.ArgumentParser):
-    add_mlp_layer_norm_argument(parser)
-    add_learning_rate(parser)
-    add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
-def add_issimbav1_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate(parser)
-    add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
-def add_analysissimbav1_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate(parser)
-    add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
 def add_issimbav2_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate_schedule(parser)
-    add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
-def add_issimbav2doubleq_arguments(parser: argparse.ArgumentParser):
-    add_learning_rate_schedule(parser)
-    add_n_bellman_iterations(parser)
-
-
-@output_added_arguments
-def add_analysissimbav2_arguments(parser: argparse.ArgumentParser):
     add_learning_rate_schedule(parser)
     add_n_bellman_iterations(parser)
