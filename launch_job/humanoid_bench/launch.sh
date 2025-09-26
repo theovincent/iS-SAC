@@ -2,12 +2,15 @@
 
 ENVS=(
   "h1-walk"
-  "h1-sit-hard"
-  "h1-pole"
-  "h1-sit-simple"
+  "h1-stand"
+  "h1-run"
+  "h1-crawl"
+  "h1-stair"
+  "h1-slide"
+  "h1-balance-simple"
 )
-TOTAL_SEEDS=6
-PARALLEL_SEEDS=3
+TOTAL_SEEDS=10
+PARALLEL_SEEDS=2
 
 run_cmds() {
   algo="$1"
@@ -17,7 +20,7 @@ run_cmds() {
   bn="${5:-false}"
   n_parallel="$6"
 
-  script="launch_job/dmc/nhrfau/cluster_${algo}.sh"
+  script="launch_job/humanoid_bench/nhrfau/cluster_${algo}.sh"
   last=$((seeds / n_parallel))
 
   A=""
@@ -35,7 +38,7 @@ run_cmds() {
   fi
 
   NBI=""; K_prefix=""
-  if [ "$algo" = "issimbav1" ] || [ "$algo" = "issimbav2" ] || [ "$algo" = "issac" ]; then
+  if [ "$algo" = "issimbav1" ] || [ "$algo" = "issimbav2" ] || [ "$algo" = "issimbav2doubleq" ] || [ "$algo" = "issac" ]; then
     [ -n "$k" ] || { echo "need -k for $algo"; exit 1; }
     NBI=" -nbi $k"
     K_prefix="k${k}_"
@@ -60,11 +63,11 @@ while [ $# -gt 0 ]; do
 done
 
 case "$ALGO" in
-  simbav1|simbav2|tfsimbav1|tfsimbav2|issimbav1|issimbav2|sac|tfsac|issac) ;;
+  simbav1|simbav2|simbav2doubleq|tfsimbav2doubleq|issimbav2doubleq|tfsimbav1|tfsimbav2|issimbav1|issimbav2|sac|tfsac|issac) ;;
   *) echo "bad -algo_name: $ALGO"; exit 1;;
 esac
 
-if [ "$ALGO" = "issimbav1" ] || [ "$ALGO" = "issimbav2" ] || [ "$ALGO" = "issac" ]; then
+if [ "$ALGO" = "issimbav1" ] || [ "$ALGO" = "issimbav2" ] || [ "$ALGO" = "issimbav2doubleq" ] || [ "$ALGO" = "issac" ]; then
   [ -n "$K" ] || { echo "need -k for $ALGO"; exit 1; }
 fi
 
