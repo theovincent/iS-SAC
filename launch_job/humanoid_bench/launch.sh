@@ -4,10 +4,17 @@ ENVS=(
   "h1-walk"
   "h1-stand"
   "h1-run"
+  "h1-reach"
+  "h1-hurdle"
   "h1-crawl"
+  "h1-maze"
+  "h1-sit-simple"
+  "h1-sit-hard"
+  "h1-balance-simple"
+  "h1-balance-hard"
   "h1-stair"
   "h1-slide"
-  "h1-balance-simple"
+  "h1-pole"
 )
 TOTAL_SEEDS=10
 PARALLEL_SEEDS=2
