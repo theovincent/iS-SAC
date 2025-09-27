@@ -16,8 +16,8 @@ ENVS=(
   "h1-slide"
   "h1-pole"
 )
-TOTAL_SEEDS=10
-PARALLEL_SEEDS=2
+TOTAL_SEEDS=8
+PARALLEL_SEEDS=4
 
 run_cmds() {
   algo="$1"

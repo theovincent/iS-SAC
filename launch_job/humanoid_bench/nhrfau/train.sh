@@ -6,7 +6,7 @@ FIRST_SEED=$((N_PARALLEL_SEEDS * (SLURM_ARRAY_TASK_ID - 1) + 1))
 LAST_SEED=$((N_PARALLEL_SEEDS * SLURM_ARRAY_TASK_ID))
 
 source env/bin/activate
-export XLA_PYTHON_CLIENT_MEM_FRACTION=$(echo "scale=2 ; 1 / ($LAST_SEED - $FIRST_SEED + 1)" | bc)
+export XLA_PYTHON_CLIENT_MEM_FRACTION=$(echo "scale=2 ; 0.95 / ($LAST_SEED - $FIRST_SEED + 1)" | bc)
 
 export http_proxy=http://proxy:80
 export https_proxy=http://proxy:80
