@@ -52,7 +52,8 @@ run_cmds() {
   fi
 
   for env in "${ENVS[@]}"; do
-    bash $script$A$LR_ARG$BN$NBI -en V_${BN_prefix}${K_prefix}${env} --first_seed 1 --last_seed $last --n_parallel_seeds $n_parallel;
+    bash $script$A$LR_ARG$BN$NBI -en V_${BN_prefix}${K_prefix}${env} --first_seed 1 --last_seed 2 --n_parallel_seeds 4;
+    bash $script$A$LR_ARG$BN$NBI -en V_${BN_prefix}${K_prefix}${env} --first_seed 5 --last_seed 5 --n_parallel_seeds 2;
   done
 }
 
