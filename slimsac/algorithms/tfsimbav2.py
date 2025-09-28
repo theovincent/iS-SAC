@@ -277,6 +277,7 @@ class TFSimbaV2:
             "train/actor_loss": self.cumulated_actor_loss,
             "train/entropy_loss": self.cumulated_entropy_loss,
             "train/entropy_coef": np.exp(self.log_ent_coef),
+            "train/target_churns": self.cumulated_target_churns,
         }
 
     def get_model(self):
