@@ -132,8 +132,6 @@ class iSSimbaV2:
         critic_params = optax.apply_updates(critic_params, critic_updates)
         critic_params["params"] = self.weight_normalization(critic_params["params"])
 
-        print(critic_losses)
-
         next_logits_q_values_post_update, _ = partial(self.critic.apply, mutable=["batch_stats"])(
             critic_params, batch_samples.next_state, next_actions
         )

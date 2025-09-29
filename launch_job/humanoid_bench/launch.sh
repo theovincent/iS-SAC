@@ -45,7 +45,7 @@ run_cmds() {
   fi
 
   NBI=""; K_prefix=""
-  if [ "$algo" = "issimbav1" ] || [ "$algo" = "issimbav2" ] || [ "$algo" = "issimbav2doubleq" ] || [ "$algo" = "issac" ]; then
+  if [ "$algo" = "issimbav1" ] || [ "$algo" = "issimbav2" ] || [ "$algo" = "issimbav2doubleq" ] || [ "$algo" = "issimbav2sdoubleq" ] || [ "$algo" = "issac" ]; then
     [ -n "$k" ] || { echo "need -k for $algo"; exit 1; }
     NBI=" -nbi $k"
     K_prefix="k${k}_"
@@ -71,11 +71,11 @@ while [ $# -gt 0 ]; do
 done
 
 case "$ALGO" in
-  simbav1|simbav2|simbav2doubleq|tfsimbav2doubleq|issimbav2doubleq|tfsimbav1|tfsimbav2|issimbav1|issimbav2|sac|tfsac|issac) ;;
+  simbav1|simbav2|simbav2doubleq|tfsimbav2doubleq|issimbav2doubleq|issimbav2sdoubleq|tfsimbav1|tfsimbav2|issimbav1|issimbav2|sac|tfsac|issac) ;;
   *) echo "bad -algo_name: $ALGO"; exit 1;;
 esac
 
-if [ "$ALGO" = "issimbav1" ] || [ "$ALGO" = "issimbav2" ] || [ "$ALGO" = "issimbav2doubleq" ] || [ "$ALGO" = "issac" ]; then
+if [ "$ALGO" = "issimbav1" ] || [ "$ALGO" = "issimbav2" ] || [ "$ALGO" = "issimbav2doubleq" ] || [ "$ALGO" = "issimbav2sdoubleq" ] || [ "$ALGO" = "issac" ]; then
   [ -n "$K" ] || { echo "need -k for $ALGO"; exit 1; }
 fi
 
