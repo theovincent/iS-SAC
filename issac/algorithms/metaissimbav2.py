@@ -36,7 +36,7 @@ class MetaiSSimbaV2:
         action = jnp.zeros(action_dim, dtype=jnp.float32)
 
         # Critic
-        self.critic_meta_params = {"alpha_logits": jnp.zeros(self.n_bellman_iterations, dtype=jnp.float32)}
+        self.critic_meta_params = {"alpha_logits": jnp.zeros(n_bellman_iterations, dtype=jnp.float32)}
         self.critic_meta_optimizer = optax.adam(
             optax.linear_schedule(learning_rate_init, learning_rate_end, learning_rate_decay_steps)
         )
