@@ -119,7 +119,6 @@ def add_base_arguments(parser: argparse.ArgumentParser):
     )
 
 
-
 def add_learning_rate_schedule(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-lri",
@@ -152,6 +151,9 @@ def add_n_bellman_iterations(parser: argparse.ArgumentParser):
         type=int,
         default=3,
     )
+
+
+def add_loss_discount(parser: argparse.ArgumentParser):
     parser.add_argument(
         "-ld",
         "--loss_discount",
@@ -173,5 +175,12 @@ def add_tfsimbav2_arguments(parser: argparse.ArgumentParser):
 
 @output_added_arguments
 def add_issimbav2_arguments(parser: argparse.ArgumentParser):
+    add_learning_rate_schedule(parser)
+    add_n_bellman_iterations(parser)
+    add_loss_discount(parser)
+
+
+@output_added_arguments
+def add_metaissimbav2_arguments(parser: argparse.ArgumentParser):
     add_learning_rate_schedule(parser)
     add_n_bellman_iterations(parser)
