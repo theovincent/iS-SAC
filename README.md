@@ -1,4 +1,8 @@
-# Implementation of iterated Shared Soft Actor-Critic (iS-SAC)
+# Official implementation of iterated Shared Soft Actor-Critic (`iS-SAC`) in JAX
+
+[![custom_badge](https://img.shields.io/badge/ICLR_Paper-📄-7fe395)](https://arxiv.org/pdf/2506.04398)
+[![custom_badge](https://img.shields.io/badge/OpenReview-📖-e3d77f)](https://openreview.net/forum?id=ltcxS7JE0c)
+
 
 ## User installation
 We recommend using Python 3.11.5. In the folder where the code is, create a Python virtual environment, activate it, update pip and install the package and its dependencies in editable mode:
