@@ -274,8 +274,10 @@ class MetaiSSimbaV2:
         q_bins_probs = nn.softmax(q_bins_logits, axis=-1)
         q_values = q_bins_probs[:, 1:] @ self.critic.bins
 
-        alphas = nn.softmax(critic_meta_params["alpha_logits"])
-        losses = jnp.exp(log_ent_coef) * log_probs - jnp.dot(q_values, alphas)
+        # alphas = nn.softmax(critic_meta_params["alpha_logits"])
+        # losses = jnp.exp(log_ent_coef) * log_probs - jnp.dot(q_values, alphas)
+        # losses = jnp.exp(log_ent_coef) * log_probs - jnp.mean(q_values, axis=-1)
+        losses = jnp.exp(log_ent_coef) * log_probs - q_values[:, 0]
         return losses.mean(), -log_probs.mean()
 
     def entropy_loss(self, log_ent_coef, entropy):
