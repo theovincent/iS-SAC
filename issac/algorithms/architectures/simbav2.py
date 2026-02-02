@@ -2,6 +2,7 @@ import flax.linen as nn
 import jax.numpy as jnp
 import jax
 
+
 class RSObservationNorm(nn.Module):
     @nn.compact
     def __call__(self, x) -> jax.Array:
@@ -13,6 +14,7 @@ class RSObservationNorm(nn.Module):
         var = jax.lax.stop_gradient(var.value)
         norm64 = (x - mean) / jnp.sqrt(var + 1e-8)
         return norm64.astype(jnp.float32)
+
 
 class SimbaV2CriticNet(nn.Module):
     # float64 should be used for normalizing the states and reward, otherwise float32 should be used
@@ -156,7 +158,7 @@ class SimbaV2ActorNet(nn.Module):
         means = nn.Dense(features=self.action_dim, kernel_init=nn.initializers.orthogonal(column_axis=0))(means)
 
         if noise_key is None:  # deterministic
-            return means, 1
+            return jnp.tanh(means), 1
         else:
             stds = nn.Dense(
                 features=self.hidden_dim, kernel_init=nn.initializers.orthogonal(column_axis=0), use_bias=False
@@ -209,6 +211,7 @@ def normalize_matrix(w):
         if w.ndim == 2 + doubleq_offset
         else w
     )
+
 
 @jax.jit
 def update_mean_var_stats(x, stats):
